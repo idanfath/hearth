@@ -8,6 +8,9 @@ import {
   groupBySection,
   insertIntoSection,
   listSections,
+  moveBookmark,
+  moveSection,
+  moveToSection,
   renameSection,
   saveBookmark,
   searchBookmarks,
@@ -132,4 +135,29 @@ test('searches every word across fields, ranking titles and triggers first', () 
   const notes: Bookmark = { title: 'Notes', url: 'https://notes.example/', section: 'X' };
   const other: Bookmark = { title: 'Other', url: 'https://other.example/', section: 'X', note: 'my notes app' };
   assert.deepEqual(searchBookmarks([other, notes], 'notes'), [notes, other]);
+});
+
+test('moves a bookmark before or after another, adopting its section', () => {
+  assert.deepEqual(moveBookmark(all, figma, github, 'before'), [{ ...figma, section: 'Dev' }, github, mdn, news]);
+  assert.deepEqual(moveBookmark(all, github, mdn, 'after'), [mdn, github, news, figma]);
+  assert.deepEqual(moveBookmark(all, mdn, news, 'before').map((b) => [b.title, b.section]), [
+    ['GitHub', 'Dev'], ['MDN Web Docs', 'Reading'], ['Hacker News', 'Reading'], ['Figma', 'Design'],
+  ]);
+  // No-ops return the same array.
+  assert.equal(moveBookmark(all, github, github, 'after'), all);
+  assert.equal(moveBookmark(all, github, mdn, 'before'), all);
+  assert.equal(moveBookmark(all, mdn, github, 'after'), all);
+});
+
+test('moves a bookmark to the end of a section', () => {
+  assert.deepEqual(moveToSection(all, github, 'Reading').map((b) => b.title), ['MDN Web Docs', 'Hacker News', 'GitHub', 'Figma']);
+  assert.equal(moveToSection(all, github, 'Dev'), all);
+});
+
+test('moves whole sections', () => {
+  assert.deepEqual(listSections(moveSection(all, 'Design', 'Dev', 'before')), ['Design', 'Dev', 'Reading']);
+  assert.deepEqual(listSections(moveSection(all, 'Dev', 'Design', 'after')), ['Reading', 'Design', 'Dev']);
+  assert.deepEqual(moveSection(all, 'Dev', 'Reading', 'after').map((b) => b.title), ['Hacker News', 'GitHub', 'MDN Web Docs', 'Figma']);
+  assert.equal(moveSection(all, 'Dev', 'Dev', 'after'), all);
+  assert.equal(moveSection(all, 'Nope', 'Dev', 'after'), all);
 });

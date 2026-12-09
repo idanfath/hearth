@@ -188,3 +188,45 @@ export function searchBookmarks(bookmarks: readonly Bookmark[], query: string): 
     .sort((a, b) => b.score - a.score || a.index - b.index)
     .map((entry) => entry.bookmark);
 }
+
+export type DropPosition = 'before' | 'after';
+
+/**
+ * Moves `source` next to `target`, taking the target's section.
+ * Returns the same array when nothing changes.
+ */
+export function moveBookmark(
+  bookmarks: readonly Bookmark[],
+  source: Bookmark,
+  target: Bookmark,
+  position: DropPosition,
+): readonly Bookmark[] {
+  if (source === target || !bookmarks.includes(source) || !bookmarks.includes(target)) return bookmarks;
+  const moved = source.section === target.section ? source : { ...source, section: target.section };
+  const rest = bookmarks.filter((bookmark) => bookmark !== source);
+  const targetIndex = rest.indexOf(target) + (position === 'after' ? 1 : 0);
+  const next = [...rest.slice(0, targetIndex), moved, ...rest.slice(targetIndex)];
+  return next.every((bookmark, index) => bookmark === bookmarks[index]) ? bookmarks : next;
+}
+
+/** Moves a bookmark to the end of another section. */
+export function moveToSection(bookmarks: readonly Bookmark[], source: Bookmark, section: string): readonly Bookmark[] {
+  if (!bookmarks.includes(source) || source.section === section) return bookmarks;
+  return insertIntoSection(bookmarks.filter((bookmark) => bookmark !== source), { ...source, section });
+}
+
+/** Moves a whole section before or after another, keeping order inside sections. */
+export function moveSection(
+  bookmarks: readonly Bookmark[],
+  source: string,
+  target: string,
+  position: DropPosition,
+): readonly Bookmark[] {
+  if (source === target) return bookmarks;
+  const order = listSections(bookmarks).filter((section) => section !== source);
+  const targetIndex = order.indexOf(target);
+  if (targetIndex < 0 || !listSections(bookmarks).includes(source)) return bookmarks;
+  order.splice(targetIndex + (position === 'after' ? 1 : 0), 0, source);
+  const groups = new Map(groupBySection(bookmarks));
+  return order.flatMap((section) => groups.get(section) ?? []);
+}
