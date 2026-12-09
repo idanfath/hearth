@@ -3,7 +3,7 @@
 A quiet, fast, personal new-tab page. Search the web or open a saved site in a
 few keystrokes.
 
-Built with Preact, TypeScript, Vite and plain CSS. About 21 kB of JS and CSS
+Built with Preact, TypeScript, Vite and plain CSS. About 23 kB of JS and CSS
 (gzipped) plus one self-hosted font. Nothing is sent anywhere except the
 favicon lookups for public sites.
 
@@ -16,6 +16,9 @@ favicon lookups for public sites.
   - anything else lists matching bookmarks, then a web search
   - `Enter` opens, `Ctrl`/`Cmd`+`Enter` opens in a new tab, `Shift`+`Enter` always searches the web, `Esc` clears
 - **Bookmarks** are grouped into sections. Hover a tile and use the pencil to edit or delete it. Deleting can be undone.
+  - Drag a tile to reorder it, or drop it on a section tab to move it there. Drag section tabs to reorder sections.
+  - Drag a link from another page onto Hearth to add it. Drop it on a section to file it there.
+  - Right-click a tile (open in new tab, copy link, edit, delete) or a section tab (add, rename, delete). The menu key or `Shift`+`F10` works too.
 - **Settings** choose the web search engine, turn built-in shortcuts on or off, add your own shortcuts, and export or import a backup.
 
 ## Data
