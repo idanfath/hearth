@@ -16,7 +16,8 @@ import { Logo } from './components/Logo.tsx';
 import { SearchBox } from './components/SearchBox.tsx';
 import { SectionDialog } from './components/SectionDialog.tsx';
 import { SettingsDialog } from './components/SettingsDialog.tsx';
-import { Wall } from './components/Wall.tsx';
+import { ContextMenu, type MenuItem } from './components/ContextMenu.tsx';
+import { Wall, type MenuTarget } from './components/Wall.tsx';
 
 type Modal =
   | { kind: 'bookmark'; bookmark: Bookmark | null; initial?: Partial<BookmarkDraft> }
@@ -61,6 +62,7 @@ export function App() {
   const [toast, setToast] = useState<Toast | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
   const [linkOver, setLinkOver] = useState(false);
+  const [menu, setMenu] = useState<{ x: number; y: number; items: MenuItem[] } | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
 
   const sections = listSections(data.bookmarks);
@@ -165,6 +167,39 @@ export function App() {
     return () => clearTimeout(timer);
   }, [toast]);
 
+  const removeBookmark = (bookmark: Bookmark) =>
+    commit({ ...data, bookmarks: deleteBookmark(data.bookmarks, bookmark) }, `Deleted “${bookmark.title}”.`, true);
+
+  const removeSection = (name: string) => {
+    commit({ ...data, bookmarks: deleteSection(data.bookmarks, name) }, `Deleted section “${name}”.`, true);
+    chooseSection(ALL_SECTIONS);
+  };
+
+  const menuItems = (target: MenuTarget): MenuItem[] => {
+    if (target.kind === 'section') {
+      const name = target.section;
+      return [
+        { label: 'Add bookmark here', onSelect: () => setModal({ kind: 'bookmark', bookmark: null, initial: { section: name } }) },
+        { label: 'Rename section', onSelect: () => setModal({ kind: 'section', section: name }) },
+        { label: 'Delete section', danger: true, onSelect: () => removeSection(name) },
+      ];
+    }
+    const { bookmark } = target;
+    return [
+      { label: 'Open in new tab', onSelect: () => openUrl(bookmark.url, true) },
+      {
+        label: 'Copy link',
+        onSelect: () =>
+          navigator.clipboard.writeText(bookmark.url).then(
+            () => setToast({ message: 'Link copied.' }),
+            () => setToast({ message: 'Couldn’t copy. Your browser blocked clipboard access.' }),
+          ),
+      },
+      { label: 'Edit', onSelect: () => setModal({ kind: 'bookmark', bookmark }) },
+      { label: 'Delete', danger: true, onSelect: () => removeBookmark(bookmark) },
+    ];
+  };
+
   const importFile = async (file: File): Promise<string | null> => {
     try {
       const imported = parseHearthJson(await file.text());
@@ -232,6 +267,7 @@ export function App() {
             onEdit={(bookmark) => setModal({ kind: 'bookmark', bookmark })}
             onEditSection={(name) => setModal({ kind: 'section', section: name })}
             onMove={(bookmarks, message) => commit({ ...data, bookmarks }, message, Boolean(message))}
+            onMenu={(at, target) => setMenu({ ...at, items: menuItems(target) })}
           />
         ) : (
           <section class="empty">
@@ -254,6 +290,8 @@ export function App() {
           <p>Drop to add a bookmark</p>
         </div>
       )}
+
+      {menu && <ContextMenu x={menu.x} y={menu.y} items={menu.items} onClose={() => setMenu(null)} />}
 
       {toast && (
         <div class="toast" role="status">
@@ -285,10 +323,7 @@ export function App() {
             commit({ ...data, bookmarks: result.bookmarks });
             return null;
           }}
-          onDelete={() => {
-            if (!modal.bookmark) return;
-            commit({ ...data, bookmarks: deleteBookmark(data.bookmarks, modal.bookmark) }, `Deleted “${modal.bookmark.title}”.`, true);
-          }}
+          onDelete={() => modal.bookmark && removeBookmark(modal.bookmark)}
         />
       )}
 
@@ -304,10 +339,7 @@ export function App() {
             chooseSection(result.section);
             return null;
           }}
-          onDelete={() => {
-            commit({ ...data, bookmarks: deleteSection(data.bookmarks, modal.section) }, `Deleted section “${modal.section}”.`, true);
-            chooseSection(ALL_SECTIONS);
-          }}
+          onDelete={() => removeSection(modal.section)}
         />
       )}
 

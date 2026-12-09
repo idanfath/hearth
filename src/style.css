@@ -611,6 +611,49 @@ kbd {
   font-weight: 600;
 }
 
+/* ---------- Context menu ---------- */
+.menu {
+  position: fixed;
+  z-index: 30;
+  min-width: 180px;
+  margin: 0;
+  padding: 4px;
+  border: 1px solid var(--grout);
+  border-radius: var(--radius);
+  background: var(--glaze-deep);
+  box-shadow: 0 12px 32px rgb(0 0 0 / 0.35);
+  list-style: none;
+}
+
+.menu button {
+  display: block;
+  width: 100%;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: 4px;
+  background: none;
+  color: var(--bone);
+  font-size: var(--step-0);
+  text-align: left;
+  cursor: pointer;
+}
+
+.menu button:hover,
+.menu button:focus-visible {
+  background: var(--glaze-lift);
+  outline: none;
+}
+
+.menu button.is-danger {
+  color: var(--alarm);
+}
+
+.menu li:last-child:has(.is-danger) {
+  margin-top: 4px;
+  padding-top: 4px;
+  border-top: 1px solid var(--grout);
+}
+
 /* ---------- Notices and toast ---------- */
 
 .notice {

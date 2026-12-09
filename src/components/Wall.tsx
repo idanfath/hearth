@@ -24,6 +24,17 @@ interface WallProps {
   onEditSection: (section: string) => void;
   /** A drag rearranged the wall. `message` is set when the moved bookmark left the view. */
   onMove: (bookmarks: Bookmark[], message?: string) => void;
+  /** Right-click (or the menu key) on a tile or section tab. */
+  onMenu: (at: { x: number; y: number }, target: MenuTarget) => void;
+}
+
+export type MenuTarget = { kind: 'bookmark'; bookmark: Bookmark } | { kind: 'section'; section: string };
+
+/** Pointer position, or the element's corner when the menu key opened it. */
+function menuPoint(event: MouseEvent): { x: number; y: number } {
+  if (event.clientX || event.clientY) return { x: event.clientX, y: event.clientY };
+  const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
+  return { x: rect.left + 12, y: rect.bottom - 4 };
 }
 
 type Drag = { kind: 'bookmark'; bookmark: Bookmark } | { kind: 'section'; section: string };
@@ -41,7 +52,7 @@ function hintClass(hint: Hint | null, key: string): string {
   return hint?.key === key ? ` is-drop-${hint.position}` : '';
 }
 
-export function Wall({ bookmarks, sections, section, onSection, onAdd, onEdit, onEditSection, onMove }: WallProps) {
+export function Wall({ bookmarks, sections, section, onSection, onAdd, onEdit, onEditSection, onMove, onMenu }: WallProps) {
   const [drag, setDrag] = useState<Drag | null>(null);
   const [hint, setHint] = useState<Hint | null>(null);
   const visible = section === ALL_SECTIONS ? bookmarks : bookmarks.filter((b) => b.section === section);
@@ -73,6 +84,10 @@ export function Wall({ bookmarks, sections, section, onSection, onAdd, onEdit, o
     if (name === ALL_SECTIONS) return {};
     return {
       draggable: true,
+      onContextMenu: (event: MouseEvent) => {
+        event.preventDefault();
+        onMenu(menuPoint(event), { kind: 'section', section: name });
+      },
       onDragStart: (event: TargetedDragEvent<HTMLButtonElement>) => {
         if (!event.dataTransfer) return;
         event.dataTransfer.effectAllowed = 'move';
@@ -146,6 +161,10 @@ export function Wall({ bookmarks, sections, section, onSection, onAdd, onEdit, o
                   if (drag?.kind === 'bookmark' && drag.bookmark !== bookmark) accept(event, { key: bookmark.url, position: sideOf(event) });
                 }}
                 onDragLeave={() => setHint(null)}
+                onContextMenu={(event) => {
+                  event.preventDefault();
+                  onMenu(menuPoint(event), { kind: 'bookmark', bookmark });
+                }}
                 onDrop={(event) => {
                   if (drag?.kind !== 'bookmark') return;
                   event.preventDefault();
