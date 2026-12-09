@@ -1,0 +1,163 @@
+import { useRef, useState } from 'preact/hooks';
+import { describeDataError, ENGINE_IDS, parseSettings, type EngineId, type Settings } from '../data.ts';
+import { BUILT_IN_BANGS, ENGINES } from '../omnibar.ts';
+import { Dialog, closeDialog } from './Dialog.tsx';
+
+interface SettingsDialogProps {
+  settings: Settings;
+  bookmarkCount: number;
+  onSave: (settings: Settings) => void;
+  onExport: () => void;
+  onImport: (file: File) => Promise<string | null>;
+  onClose: () => void;
+}
+
+interface CustomRow {
+  trigger: string;
+  label: string;
+  query: string;
+}
+
+export function SettingsDialog({ settings, bookmarkCount, onSave, onExport, onImport, onClose }: SettingsDialogProps) {
+  const [engine, setEngine] = useState<EngineId>(settings.engine);
+  const [disabled, setDisabled] = useState(() => new Set(settings.disabledBangs));
+  const [custom, setCustom] = useState<CustomRow[]>(() => settings.customBangs.map((bang) => ({ ...bang })));
+  const [error, setError] = useState('');
+  const [importError, setImportError] = useState('');
+  const formRef = useRef<HTMLFormElement>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  const setRow = (index: number, field: keyof CustomRow, value: string) => {
+    setCustom((rows) => rows.map((row, i) => (i === index ? { ...row, [field]: value } : row)));
+    setError('');
+  };
+
+  const submit = (event: Event) => {
+    event.preventDefault();
+    try {
+      const next = parseSettings({
+        engine,
+        disabledBangs: [...disabled],
+        customBangs: custom.filter((row) => row.trigger.trim() || row.label.trim() || row.query.trim()),
+      });
+      onSave(next);
+      closeDialog(formRef.current);
+    } catch (problem) {
+      setError(describeDataError(problem));
+    }
+  };
+
+  return (
+    <Dialog title="Settings" onClose={onClose} wide>
+      <form ref={formRef} class="form" onSubmit={submit} noValidate>
+        <fieldset class="choice-group">
+          <legend>Web search</legend>
+          <div class="choices">
+            {ENGINE_IDS.map((id) => (
+              <label class="choice" key={id}>
+                <input type="radio" name="engine" checked={engine === id} onChange={() => setEngine(id)} />
+                <span>{ENGINES[id].label}</span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+
+        <fieldset class="choice-group">
+          <legend>Built-in shortcuts</legend>
+          <p class="field-hint">Your bookmarks’ shortcuts and your own shortcuts take priority over these.</p>
+          <div class="choices is-grid">
+            {BUILT_IN_BANGS.map((bang) => (
+              <label class="choice" key={bang.trigger}>
+                <input
+                  type="checkbox"
+                  checked={!disabled.has(bang.trigger)}
+                  onChange={(e) => {
+                    const next = new Set(disabled);
+                    if (e.currentTarget.checked) next.delete(bang.trigger);
+                    else next.add(bang.trigger);
+                    setDisabled(next);
+                  }}
+                />
+                <span><kbd>!{bang.trigger}</kbd> {bang.label}</span>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+
+        <fieldset class="bangs-editor">
+          <legend>Your shortcuts</legend>
+          <p class="field-hint">Search any site with <kbd>!trigger text</kbd>. The address needs <kbd>%s</kbd> where the text goes.</p>
+          {custom.map((row, index) => (
+            <div class="bang-row is-custom" key={index}>
+              <label class="bang-trigger">
+                <span class="visually-hidden">Trigger {index + 1}</span>
+                <span class="bang-prefix" aria-hidden="true">!</span>
+                <input value={row.trigger} placeholder="docs" onInput={(e) => setRow(index, 'trigger', e.currentTarget.value)} />
+              </label>
+              <label>
+                <span class="visually-hidden">Name {index + 1}</span>
+                <input value={row.label} placeholder="Name" onInput={(e) => setRow(index, 'label', e.currentTarget.value)} />
+              </label>
+              <label class="bang-query">
+                <span class="visually-hidden">Search address {index + 1}</span>
+                <input
+                  value={row.query}
+                  inputMode="url"
+                  placeholder="https://site.com/search?q=%s"
+                  onInput={(e) => setRow(index, 'query', e.currentTarget.value)}
+                />
+              </label>
+              <button
+                type="button"
+                class="icon-button"
+                aria-label={`Remove shortcut ${index + 1}`}
+                onClick={() => setCustom((rows) => rows.filter((_, i) => i !== index))}
+              >
+                <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true">
+                  <path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+                </svg>
+              </button>
+            </div>
+          ))}
+          <button type="button" class="quiet-button" onClick={() => setCustom((rows) => [...rows, { trigger: '', label: '', query: '' }])}>
+            Add shortcut
+          </button>
+        </fieldset>
+
+        <fieldset class="choice-group">
+          <legend>Backup</legend>
+          <p class="field-hint">
+            One file holds your {bookmarkCount === 1 ? 'bookmark' : `${bookmarkCount} bookmarks`} and these settings.
+            Importing replaces what’s here; you can undo right after.
+          </p>
+          <div class="button-row">
+            <button type="button" class="quiet-button" onClick={onExport}>Export hearth.json</button>
+            <button type="button" class="quiet-button" onClick={() => fileRef.current?.click()}>Import a file</button>
+            <input
+              ref={fileRef}
+              type="file"
+              accept=".json,application/json"
+              hidden
+              onChange={async (e) => {
+                const file = e.currentTarget.files?.[0];
+                e.currentTarget.value = '';
+                if (!file) return;
+                const problem = await onImport(file);
+                if (problem) setImportError(problem);
+                else closeDialog(formRef.current);
+              }}
+            />
+          </div>
+          {importError && <p class="form-error" role="alert">{importError}</p>}
+        </fieldset>
+
+        {error && <p class="form-error" role="alert">{error}</p>}
+
+        <footer class="form-footer">
+          <button type="button" class="quiet-button" onClick={() => closeDialog(formRef.current)}>Cancel</button>
+          <button type="submit" class="solid-button">Save settings</button>
+        </footer>
+      </form>
+    </Dialog>
+  );
+}
