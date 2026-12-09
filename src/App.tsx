@@ -9,6 +9,7 @@ import {
   type BookmarkDraft,
 } from './bookmarks.ts';
 import { describeDataError, parseHearthJson, serializeHearth, type Bookmark, type HearthData, type Settings } from './data.ts';
+import { isExternalLinkDrag, readDroppedTitle, readDroppedUrl } from './drop.ts';
 import { loadData, saveData, STORAGE_KEY, UNREADABLE_KEY } from './storage.ts';
 import { BookmarkDialog } from './components/BookmarkDialog.tsx';
 import { Logo } from './components/Logo.tsx';
@@ -59,6 +60,7 @@ export function App() {
   const [modal, setModal] = useState<Modal | null>(null);
   const [toast, setToast] = useState<Toast | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [linkOver, setLinkOver] = useState(false);
   const searchRef = useRef<HTMLInputElement>(null);
 
   const sections = listSections(data.bookmarks);
@@ -100,6 +102,62 @@ export function App() {
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
   }, [modal]);
+
+  // Dropping a link from another page opens the add dialog, prefilled.
+  // The section comes from the tab or group under the pointer, else the open section.
+  const dropState = useRef({ depth: 0, section: activeSection, modal });
+  dropState.current.section = activeSection;
+  dropState.current.modal = modal;
+  useEffect(() => {
+    const isLink = (event: DragEvent) => isExternalLinkDrag([...(event.dataTransfer?.types ?? [])]);
+    const inTextField = (event: DragEvent) => (event.target as Element | null)?.closest?.('input, textarea') != null;
+    const reset = () => {
+      dropState.current.depth = 0;
+      setLinkOver(false);
+    };
+    const onEnter = (event: DragEvent) => {
+      if (!isLink(event) || dropState.current.modal) return;
+      dropState.current.depth += 1;
+      setLinkOver(true);
+    };
+    const onLeave = (event: DragEvent) => {
+      if (!isLink(event) || dropState.current.modal) return;
+      dropState.current.depth -= 1;
+      if (dropState.current.depth <= 0) reset();
+    };
+    const onOver = (event: DragEvent) => {
+      if (!isLink(event) || dropState.current.modal || inTextField(event)) return;
+      event.preventDefault();
+      if (event.dataTransfer) event.dataTransfer.dropEffect = 'copy';
+    };
+    const onDrop = (event: DragEvent) => {
+      reset();
+      if (!event.dataTransfer || !isLink(event) || dropState.current.modal || inTextField(event)) return;
+      event.preventDefault();
+      const url = readDroppedUrl(event.dataTransfer);
+      if (!url) {
+        setToast({ message: 'That drop didn’t include a web address.' });
+        return;
+      }
+      const hovered = (event.target as Element | null)?.closest?.<HTMLElement>('[data-section]')?.dataset.section;
+      const fallback = dropState.current.section === ALL_SECTIONS ? '' : dropState.current.section;
+      setModal({
+        kind: 'bookmark',
+        bookmark: null,
+        initial: { url, title: readDroppedTitle(event.dataTransfer, url), section: hovered ?? fallback },
+      });
+    };
+    document.addEventListener('dragenter', onEnter);
+    document.addEventListener('dragleave', onLeave);
+    document.addEventListener('dragover', onOver);
+    document.addEventListener('drop', onDrop);
+    return () => {
+      document.removeEventListener('dragenter', onEnter);
+      document.removeEventListener('dragleave', onLeave);
+      document.removeEventListener('dragover', onOver);
+      document.removeEventListener('drop', onDrop);
+    };
+  }, []);
 
   useEffect(() => {
     if (!toast) return;
@@ -173,6 +231,7 @@ export function App() {
             onAdd={() => setModal({ kind: 'bookmark', bookmark: null, initial: { section: activeSection === ALL_SECTIONS ? '' : activeSection } })}
             onEdit={(bookmark) => setModal({ kind: 'bookmark', bookmark })}
             onEditSection={(name) => setModal({ kind: 'section', section: name })}
+            onMove={(bookmarks, message) => commit({ ...data, bookmarks }, message, Boolean(message))}
           />
         ) : (
           <section class="empty">
@@ -189,6 +248,12 @@ export function App() {
           </section>
         ))}
       </main>
+
+      {linkOver && (
+        <div class="link-drop" aria-hidden="true">
+          <p>Drop to add a bookmark</p>
+        </div>
+      )}
 
       {toast && (
         <div class="toast" role="status">

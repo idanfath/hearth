@@ -553,6 +553,64 @@ kbd {
   margin-top: 8px;
 }
 
+/* ---------- Drag and drop ---------- */
+.tile[draggable='true'] {
+  cursor: grab;
+}
+
+.tile.is-lifted,
+.section-tab.is-lifted {
+  opacity: 0.35;
+}
+
+/* While dragging, hover tints would compete with the drop marker. */
+.wall.is-dragging .tile:hover {
+  background: var(--glaze);
+}
+
+.tile.is-drop-before,
+.tile.is-drop-after {
+  z-index: 1;
+}
+
+.tile.is-drop-before {
+  box-shadow: inset 3px 0 0 var(--brass);
+}
+
+.tile.is-drop-after {
+  box-shadow: inset -3px 0 0 var(--brass);
+}
+
+.section-tab.is-drop-before {
+  box-shadow: -6px 0 0 -4px var(--brass);
+}
+
+.section-tab.is-drop-after {
+  box-shadow: 6px 0 0 -4px var(--brass);
+}
+
+.section-tab.is-drop-into {
+  color: var(--brass);
+}
+
+.link-drop {
+  position: fixed;
+  inset: 12px;
+  z-index: 20;
+  display: grid;
+  place-items: center;
+  border: 2px dashed var(--brass);
+  border-radius: 22px 22px 8px 8px;
+  background: rgb(15 36 32 / 0.72);
+  pointer-events: none;
+}
+
+.link-drop p {
+  color: var(--bone);
+  font-size: var(--step-2, 1.5rem);
+  font-weight: 600;
+}
+
 /* ---------- Notices and toast ---------- */
 
 .notice {

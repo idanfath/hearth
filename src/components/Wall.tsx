@@ -1,5 +1,16 @@
-import { ALL_SECTIONS, bookmarkSubtitle, groupBySection } from '../bookmarks.ts';
+import { useState } from 'preact/hooks';
+import type { TargetedDragEvent } from 'preact';
+import {
+  ALL_SECTIONS,
+  bookmarkSubtitle,
+  groupBySection,
+  moveBookmark,
+  moveSection,
+  moveToSection,
+  type DropPosition,
+} from '../bookmarks.ts';
 import type { Bookmark } from '../data.ts';
+import { BOOKMARK_DRAG, SECTION_DRAG } from '../drop.ts';
 import { getFaviconUrl } from '../url.ts';
 import { SiteIcon } from './SiteIcon.tsx';
 
@@ -11,23 +22,98 @@ interface WallProps {
   onAdd: () => void;
   onEdit: (bookmark: Bookmark) => void;
   onEditSection: (section: string) => void;
+  /** A drag rearranged the wall. `message` is set when the moved bookmark left the view. */
+  onMove: (bookmarks: Bookmark[], message?: string) => void;
 }
 
-export function Wall({ bookmarks, sections, section, onSection, onAdd, onEdit, onEditSection }: WallProps) {
+type Drag = { kind: 'bookmark'; bookmark: Bookmark } | { kind: 'section'; section: string };
+
+/** Where a drop would land: next to a tile or tab, or into a section tab. */
+type Hint = { key: string; position: DropPosition | 'into' };
+
+/** Before or after, by which half of the element the pointer is over. */
+function sideOf(event: DragEvent): DropPosition {
+  const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
+  return event.clientX < rect.left + rect.width / 2 ? 'before' : 'after';
+}
+
+function hintClass(hint: Hint | null, key: string): string {
+  return hint?.key === key ? ` is-drop-${hint.position}` : '';
+}
+
+export function Wall({ bookmarks, sections, section, onSection, onAdd, onEdit, onEditSection, onMove }: WallProps) {
+  const [drag, setDrag] = useState<Drag | null>(null);
+  const [hint, setHint] = useState<Hint | null>(null);
   const visible = section === ALL_SECTIONS ? bookmarks : bookmarks.filter((b) => b.section === section);
   const groups = groupBySection(visible);
 
+  const endDrag = () => {
+    setDrag(null);
+    setHint(null);
+  };
+
+  const accept = (event: DragEvent, next: Hint) => {
+    event.preventDefault();
+    event.stopPropagation();
+    if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
+    if (hint?.key !== next.key || hint.position !== next.position) setHint(next);
+  };
+
+  const startBookmarkDrag = (event: TargetedDragEvent<HTMLElement>, bookmark: Bookmark) => {
+    const transfer = event.dataTransfer;
+    if (!transfer) return;
+    transfer.effectAllowed = 'copyMove';
+    transfer.setData(BOOKMARK_DRAG, bookmark.url);
+    transfer.setData('text/uri-list', bookmark.url);
+    transfer.setData('text/plain', bookmark.url);
+    setDrag({ kind: 'bookmark', bookmark });
+  };
+
+  const tabProps = (name: string) => {
+    if (name === ALL_SECTIONS) return {};
+    return {
+      draggable: true,
+      onDragStart: (event: TargetedDragEvent<HTMLButtonElement>) => {
+        if (!event.dataTransfer) return;
+        event.dataTransfer.effectAllowed = 'move';
+        event.dataTransfer.setData(SECTION_DRAG, name);
+        setDrag({ kind: 'section', section: name });
+      },
+      onDragEnd: endDrag,
+      onDragOver: (event: TargetedDragEvent<HTMLButtonElement>) => {
+        if (drag?.kind === 'section' && drag.section !== name) accept(event, { key: `tab:${name}`, position: sideOf(event) });
+        if (drag?.kind === 'bookmark' && drag.bookmark.section !== name) accept(event, { key: `tab:${name}`, position: 'into' });
+      },
+      onDragLeave: () => setHint(null),
+      onDrop: (event: TargetedDragEvent<HTMLButtonElement>) => {
+        if (!drag) return;
+        event.preventDefault();
+        event.stopPropagation();
+        if (drag.kind === 'section') {
+          const moved = moveSection(bookmarks, drag.section, name, sideOf(event));
+          if (moved) onMove(moved);
+        } else {
+          const moved = moveToSection(bookmarks, drag.bookmark, name);
+          if (moved) onMove(moved, `Moved “${drag.bookmark.title}” to ${name}.`);
+        }
+        endDrag();
+      },
+    };
+  };
+
   return (
-    <section class="wall" aria-label="Bookmarks">
+    <section class={`wall${drag ? ' is-dragging' : ''}`} aria-label="Bookmarks">
       <div class="wall-bar">
         <nav class="sections" aria-label="Sections">
           {[ALL_SECTIONS, ...sections].map((name) => (
             <button
               key={name}
               type="button"
-              class="section-tab"
+              class={`section-tab${hintClass(hint, `tab:${name}`)}${drag?.kind === 'section' && drag.section === name ? ' is-lifted' : ''}`}
               aria-current={name === section ? 'true' : undefined}
+              data-section={name === ALL_SECTIONS ? undefined : name}
               onClick={() => onSection(name)}
+              {...tabProps(name)}
             >
               {name}
             </button>
@@ -46,12 +132,30 @@ export function Wall({ bookmarks, sections, section, onSection, onAdd, onEdit, o
       </div>
 
       {groups.map(([name, items]) => (
-        <div class="group" key={name}>
+        <div class="group" key={name} data-section={name}>
           {section === ALL_SECTIONS && <h2 class="group-name">{name}</h2>}
           <ul class="tiles">
             {items.map((bookmark) => (
-              <li class="tile" key={bookmark.url}>
-                <a class="tile-link" href={bookmark.url}>
+              <li
+                class={`tile${hintClass(hint, bookmark.url)}${drag?.kind === 'bookmark' && drag.bookmark === bookmark ? ' is-lifted' : ''}`}
+                key={bookmark.url}
+                draggable
+                onDragStart={(event) => startBookmarkDrag(event, bookmark)}
+                onDragEnd={endDrag}
+                onDragOver={(event) => {
+                  if (drag?.kind === 'bookmark' && drag.bookmark !== bookmark) accept(event, { key: bookmark.url, position: sideOf(event) });
+                }}
+                onDragLeave={() => setHint(null)}
+                onDrop={(event) => {
+                  if (drag?.kind !== 'bookmark') return;
+                  event.preventDefault();
+                  event.stopPropagation();
+                  const moved = moveBookmark(bookmarks, drag.bookmark, bookmark, sideOf(event));
+                  if (moved) onMove(moved);
+                  endDrag();
+                }}
+              >
+                <a class="tile-link" href={bookmark.url} draggable={false}>
                   <SiteIcon src={getFaviconUrl(bookmark.url) || undefined} label={bookmark.title} />
                   <span class="tile-text">
                     <span class="tile-title">{bookmark.title}</span>
