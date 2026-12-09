@@ -136,6 +136,8 @@ export function App() {
             Your saved bookmarks couldn’t be read, so Hearth started empty.
             {unreadable.kept ? ' The original is kept and won’t be overwritten.' : ' Storage is full, so the original couldn’t be kept.'}
           </p>
+          <p class="notice-reason">{unreadable.reason}
+          </p>
           <div class="button-row">
             {unreadable.kept && (
               <button

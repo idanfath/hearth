@@ -89,7 +89,7 @@ export function SearchBox({ value, onChange, bookmarks, settings, inputRef, onOp
           autoCapitalize="off"
           spellcheck={false}
           autoFocus
-          placeholder="Search, open a site, or type ! for a shortcut"
+          placeholder="Search or type a !shortcut"
           value={value}
           onInput={(event) => onChange(event.currentTarget.value)}
           onKeyDown={onKeyDown}
@@ -113,7 +113,7 @@ export function SearchBox({ value, onChange, bookmarks, settings, inputRef, onOp
               }}
             >
               {result.kind === 'web' ? (
-                <span class="site-icon is-glyph" aria-hidden="true">
+                <span class="site-icon" aria-hidden="true">
                   <svg width="14" height="14" viewBox="0 0 18 18">
                     <circle cx="7.5" cy="7.5" r="5.25" fill="none" stroke="currentColor" stroke-width="1.8" />
                     <path d="M11.5 11.5L16 16" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" />
@@ -134,8 +134,16 @@ export function SearchBox({ value, onChange, bookmarks, settings, inputRef, onOp
 
       {hasText && (
         <p class="search-hint" aria-hidden="true">
-          <kbd>Enter</kbd> open <kbd>Ctrl</kbd>+<kbd>Enter</kbd> new tab <kbd>Shift</kbd>+<kbd>Enter</kbd> search {ENGINES[settings.engine].label}
-          {active?.completion && <> <kbd>Tab</kbd> complete</>}
+          {active?.completion ? (
+            <span><kbd>Tab</kbd> complete</span>
+          ) : (
+            <>
+              <span><kbd>Enter</kbd> open</span>
+              <span><kbd>Ctrl</kbd> <kbd>Enter</kbd> new tab</span>
+            </>
+          )}
+          <span><kbd>Shift</kbd> <kbd>Enter</kbd> search {ENGINES[settings.engine].label}</span>
+          <span><kbd>Esc</kbd> clear</span>
         </p>
       )}
     </div>

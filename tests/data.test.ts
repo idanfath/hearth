@@ -123,7 +123,7 @@ test('loads, saves, and keeps unreadable data instead of wiping it', () => {
 
   const corrupt = memoryStorage({ [STORAGE_KEY]: '[{"title":' });
   const result = loadData(corrupt);
-  assert.deepEqual(result.unreadable, { kept: true });
+  assert.deepEqual(result.unreadable, { kept: true, reason: 'The file is not valid JSON. Check that it is a Hearth export.' });
   assert.equal(result.data.bookmarks.length, 0);
   assert.equal(corrupt.values.get(UNREADABLE_KEY), '[{"title":');
   assert.equal(corrupt.values.get(STORAGE_KEY), '[{"title":', 'original is left in place until the next save');
@@ -135,5 +135,5 @@ test('survives blocked or full storage', () => {
   assert.match(saveData(blocked, { bookmarks: [], settings: DEFAULT_SETTINGS }) ?? '', /Couldn’t save/);
 
   const readOnly = { getItem: () => 'not json', setItem: () => { throw new Error('full'); } };
-  assert.deepEqual(loadData(readOnly).unreadable, { kept: false });
+  assert.equal(loadData(readOnly).unreadable?.kept, false);
 });

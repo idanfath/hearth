@@ -1,4 +1,4 @@
-import { EMPTY_DATA, parseHearthJson, serializeHearth, type HearthData } from './data.ts';
+import { describeDataError, EMPTY_DATA, parseHearthJson, serializeHearth, type HearthData } from './data.ts';
 
 export const STORAGE_KEY = 'hearth';
 /** Raw copy of stored data that could not be read. Never overwritten by normal saves. */
@@ -9,7 +9,7 @@ type StorageLike = Pick<Storage, 'getItem' | 'setItem'>;
 export interface LoadResult {
   data: HearthData;
   /** Set when stored data existed but could not be read; the raw text is kept under UNREADABLE_KEY. */
-  unreadable?: { kept: boolean };
+  unreadable?: { kept: boolean; reason: string };
 }
 
 export function loadData(storage: StorageLike): LoadResult {
@@ -23,12 +23,13 @@ export function loadData(storage: StorageLike): LoadResult {
 
   try {
     return { data: parseHearthJson(raw) };
-  } catch {
+  } catch (error) {
+    const reason = describeDataError(error);
     try {
       storage.setItem(UNREADABLE_KEY, raw);
-      return { data: EMPTY_DATA, unreadable: { kept: true } };
+      return { data: EMPTY_DATA, unreadable: { kept: true, reason } };
     } catch {
-      return { data: EMPTY_DATA, unreadable: { kept: false } };
+      return { data: EMPTY_DATA, unreadable: { kept: false, reason } };
     }
   }
 }

@@ -47,7 +47,7 @@ Single left-aligned column, max 1040px, 24px gutters (16px on phones).
 ```
  [arch] Hearth                                         Settings
  ┌──────────────────────────────────────────────────────────┐
- │  Search, open a site, or type ! for a shortcut           │  ← search well, ember glow while typing
+ │  Search or type a !shortcut           │  ← search well, ember glow while typing
  └──────────────────────────────────────────────────────────┘
    results replace the wall below while typing
 

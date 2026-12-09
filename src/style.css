@@ -301,35 +301,53 @@ kbd {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 4px 6px;
+  gap: 4px 20px;
   margin-top: 12px;
   padding-left: 4px;
   color: var(--sage);
   font-size: var(--step--1);
 }
 
-.search-hint kbd + kbd {
-  margin-left: -2px;
+.search-hint kbd {
+  margin-right: 2px;
 }
 
 /* ---------- Site icons ---------- */
 
 .site-icon {
+  position: relative;
+  display: grid;
   flex: none;
+  place-items: center;
   width: 20px;
   height: 20px;
   border-radius: 4px;
-}
-
-.site-icon.is-letter,
-.site-icon.is-glyph {
-  display: grid;
-  place-items: center;
   background: var(--glaze-lift);
   color: var(--brass);
   font-size: 0.75rem;
   font-weight: 750;
   line-height: 1;
+}
+
+.site-icon img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border-radius: inherit;
+  opacity: 0;
+}
+
+.site-icon.is-loaded {
+  background: none;
+}
+
+.site-icon.is-loaded img {
+  opacity: 1;
+}
+
+.site-icon.is-loaded .site-letter {
+  visibility: hidden;
 }
 
 /* ---------- The wall ---------- */
@@ -551,6 +569,11 @@ kbd {
   max-width: 72ch;
 }
 
+.notice .notice-reason {
+  color: var(--sage);
+  font-size: var(--step-0);
+}
+
 .toast {
   position: fixed;
   bottom: 24px;
@@ -580,7 +603,7 @@ kbd {
 /* ---------- Dialogs and forms ---------- */
 
 .dialog {
-  width: min(520px, calc(100vw - 32px));
+  width: min(560px, calc(100vw - 32px));
   max-height: calc(100vh - 48px);
   padding: 0;
   border: 1px solid var(--grout);
@@ -588,6 +611,14 @@ kbd {
   background: var(--glaze);
   color: var(--bone);
   box-shadow: 0 24px 64px -24px rgb(0 0 0 / 0.7);
+  overflow: hidden;
+}
+
+.dialog-body {
+  max-height: calc(100vh - 50px);
+  overflow-y: auto;
+  scrollbar-color: var(--grout) transparent;
+  scrollbar-width: thin;
 }
 
 .dialog.is-wide {
@@ -627,7 +658,17 @@ kbd {
 
 .form {
   display: grid;
-  gap: 16px;
+  gap: 14px;
+}
+
+.form.is-two-col {
+  grid-template-columns: 1fr 1fr;
+  column-gap: 12px;
+}
+
+.form.is-two-col > :not(.field),
+.form.is-two-col > .is-full {
+  grid-column: 1 / -1;
 }
 
 .field {
@@ -790,6 +831,10 @@ fieldset > .quiet-button {
     display: none;
   }
 
+  .tile-link {
+    padding-right: 40px;
+  }
+
   .tile-edit {
     opacity: 1;
     background: transparent;
@@ -807,6 +852,10 @@ fieldset > .quiet-button {
 
   .dialog-body {
     padding: 16px;
+  }
+
+  .form.is-two-col {
+    grid-template-columns: 1fr;
   }
 }
 

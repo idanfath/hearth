@@ -35,7 +35,7 @@ export function BookmarkDialog({ bookmark, initial, sections, onSave, onDelete, 
 
   return (
     <Dialog title={bookmark ? 'Edit bookmark' : 'Add bookmark'} onClose={onClose}>
-      <form ref={formRef} class="form" onSubmit={submit} noValidate>
+      <form ref={formRef} class="form is-two-col" onSubmit={submit} noValidate>
         <label class="field">
           <span>Title</span>
           <input value={draft.title} onInput={(e) => set('title', e.currentTarget.value)} autoFocus={!initial?.title} />
@@ -57,19 +57,20 @@ export function BookmarkDialog({ bookmark, initial, sections, onSave, onDelete, 
           </datalist>
         </label>
         <label class="field">
-          <span>Note</span>
-          <input
-            value={draft.note}
-            placeholder="Shown under the title"
-            onInput={(e) => set('note', e.currentTarget.value)}
-          />
-        </label>
-        <label class="field">
           <span>Tags</span>
           <input
             value={draft.tags}
             placeholder="Comma separated, used by search"
             onInput={(e) => set('tags', e.currentTarget.value)}
+          />
+        </label>
+
+        <label class="field is-full">
+          <span>Note</span>
+          <input
+            value={draft.note}
+            placeholder="Shown under the title"
+            onInput={(e) => set('note', e.currentTarget.value)}
           />
         </label>
 

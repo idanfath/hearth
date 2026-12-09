@@ -60,10 +60,8 @@ export function Wall({ bookmarks, sections, section, onSection, onAdd, onEdit, o
                 </a>
                 {bookmark.bangs && (
                   <span class="tile-bangs">
-                    {bookmark.bangs.slice(0, 2).map((bang) => (
-                      <span class="bang" key={bang.trigger}>!{bang.trigger}</span>
-                    ))}
-                    {bookmark.bangs.length > 2 && <span class="bang is-more">+{bookmark.bangs.length - 2}</span>}
+                    <span class="bang">!{bookmark.bangs[0].trigger}</span>
+                    {bookmark.bangs.length > 1 && <span class="bang is-more">+{bookmark.bangs.length - 1}</span>}
                   </span>
                 )}
                 <button

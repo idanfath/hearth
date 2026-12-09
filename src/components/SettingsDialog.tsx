@@ -78,7 +78,7 @@ export function SettingsDialog({ settings, bookmarkCount, onSave, onExport, onIm
                     setDisabled(next);
                   }}
                 />
-                <span><kbd>!{bang.trigger}</kbd> {bang.label}</span>
+                <span><span class="bang">!{bang.trigger}</span> {bang.label}</span>
               </label>
             ))}
           </div>
