@@ -33,6 +33,7 @@
 
 html {
   background: var(--glaze);
+  scrollbar-gutter: stable both-edges;
 }
 
 body {
@@ -719,6 +720,7 @@ kbd {
   max-height: calc(100vh - 50px);
   overflow-y: auto;
   scrollbar-color: var(--grout) transparent;
+  scrollbar-gutter: stable both-edges;
   scrollbar-width: thin;
 }
 
