@@ -22,7 +22,8 @@ for controls. Section counts use tabular figures.
 - The section index stays in view as the collection scrolls. Its rows are
   36px high and show live counts. Drag sections vertically to reorder.
   Drop a bookmark on a section to move it.
-- Grid shows titles, hosts and shortcuts. All sections use the same tile
+- Grid shows the note under the title, falling back to the domain when
+  there is no note. All sections use the same tile
   width, even with one bookmark. List shows notes and tags for every
   bookmark. The view preference is local to the browser.
 - At 800px and below, search gets its own row and the index folds into a

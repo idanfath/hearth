@@ -24,7 +24,7 @@ your input to the selected search engine. `Esc` clears the input.
 
 ## Organize bookmarks
 
-- Use Grid for titles and domains or List for full notes and tags. Hearth
+- Grid shows the note or, if empty, the domain. List shows full notes and tags. Hearth
   remembers your view in this browser. Select a section heading to open it.
 - Drag bookmarks and section tabs to reorder them. Drop a bookmark on a
   section tab to move it there.

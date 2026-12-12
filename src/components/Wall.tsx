@@ -2,6 +2,7 @@ import { useMemo, useState } from 'preact/hooks';
 import type { TargetedDragEvent } from 'preact';
 import {
   ALL_SECTIONS,
+  bookmarkSubtitle,
   groupBySection,
   moveBookmark,
   moveSection,
@@ -222,7 +223,7 @@ export function Wall({ bookmarks, section, onSection, onEdit, onEditSection, onM
                     <SiteIcon src={getFaviconUrl(bookmark.url) || undefined} label={bookmark.title} />
                     <span class="tile-text">
                       <span class="tile-title">{bookmark.title}</span>
-                      <span class="tile-host">{safeHostname(bookmark.url).replace(/^www\./, '')}</span>
+                      <span class="tile-subtitle">{list ? safeHostname(bookmark.url).replace(/^www\./, '') : bookmarkSubtitle(bookmark)}</span>
                     </span>
                     {list && (bookmark.note || bookmark.tags?.length) && (
                       <span class="tile-details">

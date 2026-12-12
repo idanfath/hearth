@@ -609,7 +609,7 @@ kbd {
 }
 
 .tile-title,
-.tile-host {
+.tile-subtitle {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -620,7 +620,7 @@ kbd {
   font-weight: 500;
 }
 
-.tile-host {
+.tile-subtitle {
   color: var(--muted);
   line-height: 20px;
   font-size: var(--step--1);
@@ -649,7 +649,7 @@ kbd {
 }
 
 .is-list .tile-title,
-.is-list .tile-host {
+.is-list .tile-subtitle {
   white-space: normal;
   overflow-wrap: anywhere;
 }

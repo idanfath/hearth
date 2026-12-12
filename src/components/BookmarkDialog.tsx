@@ -69,7 +69,7 @@ export function BookmarkDialog({ bookmark, initial, sections, onSave, onDelete, 
           <span>Note</span>
           <input
             value={draft.note}
-            placeholder="Shown in list view"
+            placeholder="Shown below the title in Grid"
             onInput={(e) => set('note', e.currentTarget.value)}
           />
         </label>
