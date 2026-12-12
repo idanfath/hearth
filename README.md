@@ -24,6 +24,8 @@ your input to the selected search engine. `Esc` clears the input.
 
 ## Organize bookmarks
 
+- Use Grid for titles and domains or List for full notes and tags. Hearth
+  remembers your view in this browser. Select a section heading to open it.
 - Drag bookmarks and section tabs to reorder them. Drop a bookmark on a
   section tab to move it there.
 - Drag a link from another page into Hearth to add it. Drop it on a section
@@ -39,7 +41,7 @@ Hearth stores bookmarks and settings in your browser. It has no account or
 backend. Public hostnames are sent to Google's favicon service to fetch icons.
 For private hosts, Hearth requests the favicon directly from the host.
 
-Use **Settings** to export a `hearth.json` backup or import one. Importing a
+Use **Settings** and select **Backup** to export a `hearth.json` backup or import one. Importing a
 backup replaces your current data, with an option to undo. Hearth also
 accepts a plain JSON array of bookmarks.
 

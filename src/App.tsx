@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'preact/hooks';
+import { useEffect, useMemo, useRef, useState } from 'preact/hooks';
 import {
   ALL_SECTIONS,
   deleteBookmark,
@@ -22,7 +22,7 @@ import { Wall, type MenuTarget } from './components/Wall.tsx';
 type Modal =
   | { kind: 'bookmark'; bookmark: Bookmark | null; initial?: Partial<BookmarkDraft> }
   | { kind: 'section'; section: string }
-  | { kind: 'settings' };
+  | { kind: 'settings'; backup?: boolean };
 
 interface Toast {
   message: string;
@@ -56,7 +56,6 @@ export function App() {
   const [initial] = useState(() => loadData(localStorage));
   const [data, setData] = useState(initial.data);
   const [unreadable, setUnreadable] = useState(initial.unreadable);
-  const [query, setQuery] = useState('');
   const [section, setSection] = useState(readSavedSection);
   const [modal, setModal] = useState<Modal | null>(null);
   const [toast, setToast] = useState<Toast | null>(null);
@@ -65,7 +64,7 @@ export function App() {
   const [menu, setMenu] = useState<{ x: number; y: number; items: MenuItem[] } | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
 
-  const sections = listSections(data.bookmarks);
+  const sections = useMemo(() => listSections(data.bookmarks), [data.bookmarks]);
   const activeSection = section === ALL_SECTIONS || sections.includes(section) ? section : ALL_SECTIONS;
 
   const commit = (next: HearthData, message?: string, undoable = false) => {
@@ -215,12 +214,32 @@ export function App() {
     <div class="page">
       <header class="masthead">
         <a class="brand" href="/" aria-label="Hearth home">
-          <Logo />
+          <Logo size={32} />
           <span>Hearth</span>
         </a>
-        <button type="button" class="quiet-button" onClick={() => setModal({ kind: 'settings' })}>
-          Settings
-        </button>
+        <SearchBox
+          bookmarks={data.bookmarks}
+          settings={data.settings}
+          inputRef={searchRef}
+          onOpen={openUrl}
+        />
+
+        <div class="actions">
+          {data.bookmarks.length > 0 && (
+            <button type="button" class="solid-button" onClick={() => setModal({ kind: 'bookmark', bookmark: null, initial: { section: activeSection === ALL_SECTIONS ? '' : activeSection } })}>
+              <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+                <path d="M8 2v12M2 8h12" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
+              </svg>
+              Add bookmark
+            </button>
+          )}
+          <button type="button" class="icon-button" aria-label="Settings" title="Settings" onClick={() => setModal({ kind: 'settings' })}>
+            <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true">
+              <path d="M2 5h3m4 0h7M2 13h7m4 0h3" />
+              <circle cx="7" cy="5" r="2" /><circle cx="11" cy="13" r="2" />
+            </svg>
+          </button>
+        </div>
       </header>
 
       {unreadable && (
@@ -248,22 +267,11 @@ export function App() {
       {saveError && <div class="notice" role="alert"><p>{saveError}</p></div>}
 
       <main>
-        <SearchBox
-          value={query}
-          onChange={setQuery}
-          bookmarks={data.bookmarks}
-          settings={data.settings}
-          inputRef={searchRef}
-          onOpen={openUrl}
-        />
-
-        {!query.trim() && (data.bookmarks.length > 0 ? (
+        {data.bookmarks.length > 0 ? (
           <Wall
             bookmarks={data.bookmarks}
-            sections={sections}
             section={activeSection}
             onSection={chooseSection}
-            onAdd={() => setModal({ kind: 'bookmark', bookmark: null, initial: { section: activeSection === ALL_SECTIONS ? '' : activeSection } })}
             onEdit={(bookmark) => setModal({ kind: 'bookmark', bookmark })}
             onEditSection={(name) => setModal({ kind: 'section', section: name })}
             onMove={(bookmarks, message) => commit({ ...data, bookmarks }, message, Boolean(message))}
@@ -271,18 +279,18 @@ export function App() {
           />
         ) : (
           <section class="empty">
-            <h2>Nothing on the wall yet</h2>
-            <p>Add the sites you open every day. Give one a shortcut like <kbd>!gh</kbd> to reach it from search.</p>
+            <h2>Save your first site</h2>
+            <p>Drag a link here, add it by hand, or restore a Hearth backup. Your bookmarks stay in this browser.</p>
             <div class="button-row">
               <button type="button" class="solid-button" onClick={() => setModal({ kind: 'bookmark', bookmark: null })}>
                 Add bookmark
               </button>
-              <button type="button" class="quiet-button" onClick={() => setModal({ kind: 'settings' })}>
+              <button type="button" class="quiet-button" onClick={() => setModal({ kind: 'settings', backup: true })}>
                 Import a backup
               </button>
             </div>
           </section>
-        ))}
+        )}
       </main>
 
       {linkOver && (
@@ -347,6 +355,7 @@ export function App() {
         <SettingsDialog
           settings={data.settings}
           bookmarkCount={data.bookmarks.length}
+          startOnBackup={modal.backup}
           onClose={() => setModal(null)}
           onSave={(settings: Settings) => commit({ ...data, settings }, 'Settings saved.')}
           onExport={() => download('hearth.json', serializeHearth(data))}

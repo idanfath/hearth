@@ -69,7 +69,7 @@ export function BookmarkDialog({ bookmark, initial, sections, onSave, onDelete, 
           <span>Note</span>
           <input
             value={draft.note}
-            placeholder="Shown under the title"
+            placeholder="Shown in list view"
             onInput={(e) => set('note', e.currentTarget.value)}
           />
         </label>
@@ -101,8 +101,8 @@ export function BookmarkDialog({ bookmark, initial, sections, onSave, onDelete, 
                 aria-label={`Remove shortcut ${index + 1}`}
                 onClick={() => set('bangs', draft.bangs.filter((_, i) => i !== index))}
               >
-                <svg width="14" height="14" viewBox="0 0 16 16" aria-hidden="true">
-                  <path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" />
+                <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
+                  <path d="M4 4l8 8M12 4l-8 8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
                 </svg>
               </button>
             </div>
