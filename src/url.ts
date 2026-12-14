@@ -141,6 +141,8 @@ export function urlIdentity(url: string): string {
 /**
  * Public sites use Google's favicon service. Private hosts (localhost, LAN,
  * IPs) are never sent to Google; their own /favicon.ico is requested instead.
+ * The https:// origin matters: a bare domain is looked up over http, which gives
+ * the generic "G" for calendar.google.com, mail.google.com and others.
  * Callers should fall back to a monogram when the image fails to load.
  */
 export function getFaviconUrl(url: string, size = 64): string {
@@ -149,7 +151,7 @@ export function getFaviconUrl(url: string, size = 64): string {
     const host = safeHostname(normalized).replace(/\.$/, '');
     if (!host) return '';
     if (isPublicSearchableHost(host)) {
-        return `https://www.google.com/s2/favicons?domain=${host}&sz=${size}`;
+        return `https://www.google.com/s2/favicons?domain_url=https://${host}&sz=${size}`;
     }
     return `${new URL(normalized).origin}/favicon.ico`;
 }

@@ -98,11 +98,15 @@ test('checks host privacy helpers, safeHostname, and privacy-aware getFaviconUrl
 
     assert.equal(
         getFaviconUrl('https://github.com/org'),
-        'https://www.google.com/s2/favicons?domain=github.com&sz=64',
+        'https://www.google.com/s2/favicons?domain_url=https://github.com&sz=64',
     );
     assert.equal(
         getFaviconUrl('https://github.com./'),
-        'https://www.google.com/s2/favicons?domain=github.com&sz=64',
+        'https://www.google.com/s2/favicons?domain_url=https://github.com&sz=64',
+    );
+    assert.equal(
+        getFaviconUrl('https://calendar.google.com/calendar/u/0/r'),
+        'https://www.google.com/s2/favicons?domain_url=https://calendar.google.com&sz=64',
     );
     // Private hosts never go to Google; their own /favicon.ico is used instead.
     assert.equal(getFaviconUrl('http://localhost:3000'), 'http://localhost:3000/favicon.ico');
