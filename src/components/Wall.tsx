@@ -9,12 +9,14 @@ import {
 } from '../bookmarks.ts';
 import type { Bookmark } from '../data.ts';
 import { BOOKMARK_DRAG, SECTION_DRAG } from '../drop.ts';
-import { useFlip } from '../flip.ts';
+import { isSliding, useFlip } from '../flip.ts';
 import { Tile } from './Tile.tsx';
 
 interface WallProps {
   bookmarks: readonly Bookmark[];
   section: string;
+  /** Most tiles per row in Grid. */
+  columns: number;
   onSection: (section: string) => void;
   onEdit: (bookmark: Bookmark) => void;
   onEditSection: (section: string) => void;
@@ -54,10 +56,7 @@ function isLowerHalf(element: Element, event: DragEvent): boolean {
   return event.clientY > rect.top + rect.height / 2;
 }
 
-/** Elements still sliding pass under the pointer; they are not drop targets yet. */
-const isSliding = (element: Element) => element.getAnimations().length > 0;
-
-export function Wall({ bookmarks, section, onSection, onEdit, onEditSection, onMove, onMenu }: WallProps) {
+export function Wall({ bookmarks, section, columns, onSection, onEdit, onEditSection, onMove, onMenu }: WallProps) {
   const [drag, setDrag] = useState<Drag | null>(null);
   /** Live preview of a bookmark drag. */
   const [slot, setSlot] = useState<Slot | null>(null);
@@ -80,16 +79,13 @@ export function Wall({ bookmarks, section, onSection, onEdit, onEditSection, onM
   };
   const [expanded, setExpanded] = useState(false);
   const grouped = useMemo(() => groupBySection(bookmarks), [bookmarks]);
-  const groups = section === ALL_SECTIONS ? grouped : grouped.filter(([name]) => name === section);
-
   const menuRef = useRef(onMenu);
   menuRef.current = onMenu;
 
   const sectionItems = new Map(grouped);
-  const index: [string, readonly Bookmark[]][] = [
-    [ALL_SECTIONS, bookmarks],
-    ...(order ?? [...sectionItems.keys()]).map((name): [string, readonly Bookmark[]] => [name, sectionItems.get(name) ?? []]),
-  ];
+  const ordered = (order ?? [...sectionItems.keys()]).map((name): [string, readonly Bookmark[]] => [name, sectionItems.get(name) ?? []]);
+  const index: [string, readonly Bookmark[]][] = [[ALL_SECTIONS, bookmarks], ...ordered];
+  const groups = section === ALL_SECTIONS ? ordered : ordered.filter(([name]) => name === section);
 
   const othersIn = (name: string) => (sectionItems.get(name) ?? []).filter((bookmark) => bookmark !== dragged);
 
@@ -123,7 +119,7 @@ export function Wall({ bookmarks, section, onSection, onEdit, onEditSection, onM
 
   const onDragStart = (event: TargetedDragEvent<HTMLElement>) => {
     const transfer = event.dataTransfer;
-    const source = (event.target as Element).closest?.<HTMLElement>('.tile, .section-tab');
+    const source = (event.target as Element).closest?.<HTMLElement>('.tile, .section-tab, .group-header');
     if (!transfer || !source) return;
     let next: Drag;
     if (source.dataset.url) {
@@ -135,7 +131,7 @@ export function Wall({ bookmarks, section, onSection, onEdit, onEditSection, onM
       transfer.setData('text/plain', bookmark.url);
       next = { kind: 'bookmark', bookmark };
     } else {
-      const name = source.dataset.section;
+      const name = source.closest<HTMLElement>('[data-section]')?.dataset.section;
       if (!name) return;
       transfer.effectAllowed = 'move';
       transfer.setData(SECTION_DRAG, name);
@@ -151,11 +147,37 @@ export function Wall({ bookmarks, section, onSection, onEdit, onEditSection, onM
     if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
   };
 
-  const onTilesOver = (event: TargetedDragEvent<HTMLElement>) => {
-    if (!dragged) return;
+  /** Moves the dragged section past the tab or group under the pointer once it crosses the middle. */
+  const moveSectionPast = (event: DragEvent, element: HTMLElement | null, dragging: string) => {
+    const name = element?.dataset.section;
+    if (!element || !name || name === dragging || isSliding(element.querySelector('.group-header') ?? element)) return;
+    const current = order ?? [...sectionItems.keys()];
+    const next = current.filter((item) => item !== dragging);
+    next.splice(next.indexOf(name) + (isLowerHalf(element, event) ? 1 : 0), 0, dragging);
+    if (next.every((item, i) => item === current[i])) return;
+    beforeMove();
+    setOrder(next);
+  };
+
+  const dropSection = (dragging: string) => {
+    if (!order) return;
+    const at = order.indexOf(dragging);
+    const moved = at > 0
+      ? moveSection(bookmarks, dragging, order[at - 1], 'after')
+      : moveSection(bookmarks, dragging, order[1], 'before');
+    if (moved) onMove(moved);
+  };
+
+  const onGroupsOver = (event: TargetedDragEvent<HTMLElement>) => {
+    if (!drag) return;
     accept(event);
     const target = event.target as Element;
     const group = target.closest<HTMLElement>('.group');
+    if (drag.kind === 'section') {
+      moveSectionPast(event, group, drag.section);
+      return;
+    }
+    if (!dragged) return;
     const name = group?.dataset.section;
     if (!group || !name) return;
     const others = othersIn(name);
@@ -177,10 +199,11 @@ export function Wall({ bookmarks, section, onSection, onEdit, onEditSection, onM
     }
   };
 
-  const onTilesDrop = (event: TargetedDragEvent<HTMLElement>) => {
-    if (!dragged) return;
+  const onGroupsDrop = (event: TargetedDragEvent<HTMLElement>) => {
+    if (!drag) return;
     accept(event);
-    if (slot) {
+    if (drag.kind === 'section') dropSection(drag.section);
+    else if (dragged && slot) {
       const others = othersIn(slot.section);
       const next = others[slot.index];
       const last = others.at(-1);
@@ -202,13 +225,7 @@ export function Wall({ bookmarks, section, onSection, onEdit, onEditSection, onM
       return;
     }
     accept(event);
-    if (!tab || !name || name === drag.section || isSliding(tab)) return;
-    const current = order ?? [...sectionItems.keys()];
-    const next = current.filter((item) => item !== drag.section);
-    next.splice(next.indexOf(name) + (isLowerHalf(tab, event) ? 1 : 0), 0, drag.section);
-    if (next.every((item, i) => item === current[i])) return;
-    beforeMove();
-    setOrder(next);
+    moveSectionPast(event, tab, drag.section);
   };
 
   const onTabsDrop = (event: TargetedDragEvent<HTMLElement>) => {
@@ -217,12 +234,8 @@ export function Wall({ bookmarks, section, onSection, onEdit, onEditSection, onM
     if (drag.kind === 'bookmark') {
       const moved = into && moveToSection(bookmarks, drag.bookmark, into);
       if (moved) onMove(moved, `Moved “${drag.bookmark.title}” to ${into}.`);
-    } else if (order) {
-      const at = order.indexOf(drag.section);
-      const moved = at > 0
-        ? moveSection(bookmarks, drag.section, order[at - 1], 'after')
-        : moveSection(bookmarks, drag.section, order[1], 'before');
-      if (moved) onMove(moved);
+    } else {
+      dropSection(drag.section);
     }
     endDrag();
   };
@@ -242,6 +255,7 @@ export function Wall({ bookmarks, section, onSection, onEdit, onEditSection, onM
     <section
       ref={wallRef}
       class={`wall${list ? ' is-list' : ''}${drag ? ' is-dragging' : ''}`}
+      style={{ '--columns': columns }}
       aria-label="Bookmarks"
       onDragStart={onDragStart}
       onDragEnd={endDrag}
@@ -283,7 +297,7 @@ export function Wall({ bookmarks, section, onSection, onEdit, onEditSection, onM
         </nav>
       </div>
 
-      <div class="groups" onDragOver={onTilesOver} onDragLeave={onLeave} onDrop={onTilesDrop}>
+      <div class="groups" onDragOver={onGroupsOver} onDragLeave={onLeave} onDrop={onGroupsDrop}>
         <div class="library-header">
           <h1>{section === ALL_SECTIONS ? 'All bookmarks' : section}</h1>
           {section !== ALL_SECTIONS && (
@@ -303,9 +317,16 @@ export function Wall({ bookmarks, section, onSection, onEdit, onEditSection, onM
           </div>
         </div>
         {groups.map(([name, items]) => (
-          <div class="group" key={name} data-section={name}>
+          <div class={drag?.kind === 'section' && drag.section === name ? 'group is-lifted' : 'group'} key={name} data-section={name}>
             {section === ALL_SECTIONS && (
-              <h2 class="group-header">
+              <h2
+                class="group-header"
+                draggable
+                onContextMenu={(event) => {
+                  event.preventDefault();
+                  onMenu(menuPoint(event), { kind: 'section', section: name });
+                }}
+              >
                 <button type="button" onClick={() => { onSection(name); window.scrollTo(0, 0); }}>
                   {name} <span class="count">{items.length}</span>
                 </button>

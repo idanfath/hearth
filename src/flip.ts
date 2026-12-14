@@ -2,7 +2,12 @@ import type { RefObject } from 'preact';
 import { useLayoutEffect, useRef } from 'preact/hooks';
 
 const MOVING = '.tile, .group-header, .section-tab';
-const TIMING = { duration: 180, easing: 'cubic-bezier(0.2, 0.7, 0.2, 1)' };
+const TIMING = { id: 'flip', duration: 180, easing: 'cubic-bezier(0.2, 0.7, 0.2, 1)' };
+
+const flipOf = (element: Element) => element.getAnimations().find((animation) => animation.id === TIMING.id);
+
+/** Elements still sliding pass under the pointer; they are not drop targets yet. */
+export const isSliding = (element: Element) => flipOf(element) !== undefined;
 
 /**
  * Slides tiles, headings and tabs to their new place after a reorder. Call the
@@ -24,7 +29,7 @@ export function useFlip(root: RefObject<HTMLElement | null>, dragging: boolean):
     }
     if (!first) return;
     const elements = [...root.current.querySelectorAll(MOVING)].filter((element) => first.has(element));
-    for (const element of elements) for (const animation of element.getAnimations()) animation.cancel();
+    for (const element of elements) flipOf(element)?.cancel();
     const moves = elements.map((element) => ({ element, from: first.get(element)!, to: element.getBoundingClientRect() }));
     const onScreen = (rect: DOMRect) => rect.bottom > 0 && rect.top < innerHeight;
     for (const { element, from, to } of moves) {

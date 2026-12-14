@@ -25,6 +25,8 @@ export type EngineId = 'duckduckgo' | 'google' | 'brave' | 'kagi' | 'perplexity'
 
 export interface Settings {
   engine: EngineId;
+  /** Most tiles per row in Grid. Narrow windows fit fewer. */
+  columns: number;
   disabledBangs: string[];
   customBangs: CustomBang[];
 }
@@ -36,8 +38,11 @@ export interface HearthData {
 
 export const ENGINE_IDS: readonly EngineId[] = ['duckduckgo', 'google', 'brave', 'kagi', 'perplexity'];
 
+export const COLUMN_CHOICES: readonly number[] = [2, 3, 4, 5];
+
 export const DEFAULT_SETTINGS: Settings = {
   engine: 'duckduckgo',
+  columns: 3,
   disabledBangs: [],
   customBangs: [],
 };
@@ -170,6 +175,11 @@ export function parseSettings(value: unknown): Settings {
     throw new DataError(`Unknown search engine “${String(engine)}”. Use one of: ${ENGINE_IDS.join(', ')}.`);
   }
 
+  const columns = value.columns ?? DEFAULT_SETTINGS.columns;
+  if (!COLUMN_CHOICES.includes(columns as number)) {
+    throw new DataError(`“columns” must be one of: ${COLUMN_CHOICES.join(', ')}.`);
+  }
+
   const rawDisabled = value.disabledBangs ?? [];
   if (!Array.isArray(rawDisabled) || rawDisabled.some((entry) => typeof entry !== 'string')) {
     throw new DataError('“disabledBangs” must be a list of triggers.');
@@ -195,7 +205,7 @@ export function parseSettings(value: unknown): Settings {
     return { trigger, label, query };
   });
 
-  return { engine: engine as EngineId, disabledBangs, customBangs };
+  return { engine: engine as EngineId, columns: columns as number, disabledBangs, customBangs };
 }
 
 /**

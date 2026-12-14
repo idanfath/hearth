@@ -78,10 +78,13 @@ test('parses settings with defaults and validation', () => {
     }),
     {
       engine: 'kagi',
+      columns: 3,
       disabledBangs: ['g'],
       customBangs: [{ trigger: 'docs', label: 'Docs', query: 'https://docs.example.com/?q=%s' }],
     },
   );
+  assert.equal(parseSettings({ columns: 5 }).columns, 5);
+  assert.throws(() => parseSettings({ columns: 9 }), /“columns” must be one of/);
   assert.throws(() => parseSettings({ engine: 'bing' }), /Unknown search engine “bing”/);
   assert.throws(() => parseSettings({ customBangs: [{ trigger: 'd', label: 'D', query: 'https://d.com' }] }), /containing %s/);
   assert.throws(() => parseSettings({ customBangs: [

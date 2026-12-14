@@ -24,10 +24,11 @@ for controls. Section counts use tabular figures.
   Drop a bookmark on a section to move it.
 - Grid shows the note under the title, falling back to the domain when
   there is no note. All sections use the same tile
-  width, even with one bookmark. List shows notes and tags for every
+  width, even with one bookmark. Settings caps the columns, 3 by default. List shows notes and tags for every
   bookmark. The view preference is local to the browser.
 - At 800px and below, search gets its own row and the index folds into a
-  single control. At 640px and below, edit buttons stay visible.
+  single control. Edit is in the right-click
+  menu; only touch screens show an edit button on each bookmark.
 - Search results open over the collection to preserve scroll position.
   Slash focuses search, arrows move through results, Enter opens and
   Escape clears.

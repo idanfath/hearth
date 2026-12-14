@@ -26,13 +26,13 @@ your input to the selected search engine. `Esc` clears the input.
 
 - Grid shows the note or, if empty, the domain. List shows full notes and tags. Hearth
   remembers your view in this browser. Select a section heading to open it.
-- Drag bookmarks and section tabs to reorder them. Drop a bookmark on a
+- Drag bookmarks, section headings and section tabs to reorder them. Drop a bookmark on a
   section tab to move it there.
 - Drag a link from another page into Hearth to add it. Drop it on a section
   tab to put it in that section.
-- Right-click a bookmark or section tab for more actions. With keyboard focus
+- Right-click a bookmark or section to edit it and for more actions. With keyboard focus
   on the item, use the Menu key or `Shift` + `F10`. Deletions can be undone.
-- In **Settings**, choose a search engine, disable built-in shortcuts, or add
+- In **Settings**, choose a search engine and the number of grid columns, disable built-in shortcuts, or add
   your own.
 
 ## Storage and backups
@@ -64,6 +64,7 @@ accepts a plain JSON array of bookmarks.
   ],
   "settings": {
     "engine": "duckduckgo",
+    "columns": 3,
     "disabledBangs": [],
     "customBangs": [{ "trigger": "docs", "label": "Docs", "query": "https://docs.example.com/?q=%s" }]
   }

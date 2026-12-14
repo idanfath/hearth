@@ -1,5 +1,5 @@
 import { useRef, useState } from 'preact/hooks';
-import { describeDataError, ENGINE_IDS, parseSettings, type EngineId, type Settings } from '../data.ts';
+import { COLUMN_CHOICES, describeDataError, ENGINE_IDS, parseSettings, type EngineId, type Settings } from '../data.ts';
 import { externalDragKind, findBackupFile, NOT_A_BACKUP } from '../drop.ts';
 import { BUILT_IN_BANGS, ENGINES } from '../omnibar.ts';
 import { Dialog, closeDialog } from './Dialog.tsx';
@@ -23,6 +23,7 @@ interface CustomRow {
 export function SettingsDialog({ settings, bookmarkCount, startOnBackup, onSave, onExport, onImport, onClose }: SettingsDialogProps) {
   const [backup, setBackup] = useState(Boolean(startOnBackup));
   const [engine, setEngine] = useState<EngineId>(settings.engine);
+  const [columns, setColumns] = useState(settings.columns);
   const [disabled, setDisabled] = useState(() => new Set(settings.disabledBangs));
   const [custom, setCustom] = useState<CustomRow[]>(() => settings.customBangs.map((bang) => ({ ...bang })));
   const [error, setError] = useState('');
@@ -49,6 +50,7 @@ export function SettingsDialog({ settings, bookmarkCount, startOnBackup, onSave,
     try {
       const next = parseSettings({
         engine,
+        columns,
         disabledBangs: [...disabled],
         customBangs: custom.filter((row) => row.trigger.trim() || row.label.trim() || row.query.trim()),
       });
@@ -63,7 +65,7 @@ export function SettingsDialog({ settings, bookmarkCount, startOnBackup, onSave,
     <Dialog title="Settings" onClose={onClose} wide>
       <form ref={formRef} class="form" onSubmit={submit} noValidate>
         <div class="settings-pages" role="group" aria-label="Settings pages">
-          <button type="button" aria-pressed={!backup} onClick={() => setBackup(false)}>Search and shortcuts</button>
+          <button type="button" aria-pressed={!backup} onClick={() => setBackup(false)}>General</button>
           <button type="button" aria-pressed={backup} onClick={() => setBackup(true)}>Backup</button>
         </div>
         <div class="form" hidden={backup}>
@@ -74,6 +76,19 @@ export function SettingsDialog({ settings, bookmarkCount, startOnBackup, onSave,
                 <label class="choice" key={id}>
                   <input type="radio" name="engine" checked={engine === id} onChange={() => setEngine(id)} />
                   <span>{ENGINES[id].label}</span>
+                </label>
+              ))}
+            </div>
+          </fieldset>
+
+          <fieldset class="choice-group">
+            <legend>Grid columns</legend>
+            <p class="field-hint">Narrow windows show fewer.</p>
+            <div class="choices">
+              {COLUMN_CHOICES.map((count) => (
+                <label class="choice" key={count}>
+                  <input type="radio" name="columns" checked={columns === count} onChange={() => setColumns(count)} />
+                  <span>{count}</span>
                 </label>
               ))}
             </div>

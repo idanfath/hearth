@@ -286,6 +286,7 @@ export function App() {
           <Wall
             bookmarks={data.bookmarks}
             section={activeSection}
+            columns={data.settings.columns}
             onSection={chooseSection}
             onEdit={(bookmark) => setModal({ kind: 'bookmark', bookmark })}
             onEditSection={(name) => setModal({ kind: 'section', section: name })}
