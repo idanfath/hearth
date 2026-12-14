@@ -12,6 +12,24 @@ export function isExternalLinkDrag(types: readonly string[]): boolean {
   return types.includes('text/uri-list') || types.includes('text/plain');
 }
 
+export type DropKind = 'link' | 'file';
+
+/**
+ * What an outside drag carries, or null for Hearth's own drags. Images dragged
+ * from a page list a file and an address; they count as links.
+ */
+export function externalDragKind(types: readonly string[]): DropKind | null {
+  if (types.includes('Files') && !types.includes('text/uri-list')) return 'file';
+  return isExternalLinkDrag(types) ? 'link' : null;
+}
+
+/** The first JSON file in a drop. */
+export function findBackupFile<T extends Pick<File, 'name' | 'type'>>(files: Iterable<T>): T | undefined {
+  return [...files].find((file) => file.type === 'application/json' || /\.json$/i.test(file.name));
+}
+
+export const NOT_A_BACKUP = 'That isn’t a JSON file. Drop a hearth.json backup to import it.';
+
 /** The first usable web address in a drop, or ''. */
 export function readDroppedUrl(transfer: Transfer): string {
   const lines = [...transfer.getData('text/uri-list').split('\n'), ...transfer.getData('text/plain').split('\n')];

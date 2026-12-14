@@ -721,26 +721,93 @@ kbd {
 
 .empty {
   display: grid;
-  gap: 12px;
-  justify-items: start;
-  padding: 32px;
-  max-width: 600px;
-  margin: 12vh auto 0;
-  border-left: 2px solid var(--brass);
+  gap: 8px;
+  justify-items: center;
+  max-width: 480px;
+  margin: clamp(24px, 9vh, 96px) auto 0;
+  text-align: center;
+}
+
+.empty-hearth {
+  width: min(100%, 320px);
+  margin-bottom: 20px;
+}
+
+.hearth-opening {
+  fill: #0c0c0c;
+  transition: fill 240ms var(--ease);
+}
+
+.hearth-tiles {
+  fill: none;
+  stroke: var(--glaze-lift);
+  stroke-width: 30;
+  stroke-dasharray: 0.92 0.08;
+  stroke-dashoffset: -0.04;
+  transition: stroke 240ms var(--ease);
+}
+
+/* The fire burns low until something is dragged in. */
+.hearth-flame {
+  transform: scale(0.72);
+  transform-origin: 160px 210px;
+  transition: transform 240ms var(--ease);
+}
+
+.hearth-log {
+  fill: #6b4a33;
+}
+
+.hearth-bark {
+  stroke: #503624;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.hearth-cut {
+  fill: #c59a6b;
+}
+
+.hearth-ring {
+  fill: none;
+  stroke: #94683f;
+  stroke-width: 1.5;
+}
+
+.hearth-slab {
+  stroke: var(--grout);
+  stroke-width: 8;
+  stroke-linecap: round;
+}
+
+.empty.is-lit .hearth-flame {
+  transform: scale(1.1);
+}
+
+.empty.is-lit .hearth-opening {
+  fill: #2b1710;
+}
+
+.empty.is-lit .hearth-tiles {
+  stroke: #6d5233;
 }
 
 .empty h2 {
-  font-size: var(--step-2);
-  font-weight: 600;
+  font-size: 1.75rem;
+  font-weight: 500;
+  letter-spacing: -0.02em;
+  line-height: 1.25;
 }
 
 .empty p {
-  max-width: 56ch;
+  max-width: 44ch;
   color: var(--sage);
+  text-wrap: balance;
 }
 
 .empty .button-row {
-  margin-top: 8px;
+  justify-content: center;
+  margin-top: 16px;
 }
 
 /* ---------- Drag and drop ---------- */
@@ -790,7 +857,9 @@ kbd {
   inset: 12px;
   z-index: 20;
   display: grid;
-  place-items: center;
+  place-content: center;
+  gap: 8px;
+  text-align: center;
   border: 2px dashed var(--brass);
   border-radius: 16px 16px 8px 8px;
   background: rgb(19 24 23 / 0.88);
@@ -801,6 +870,18 @@ kbd {
   color: var(--bone);
   font-size: var(--step-2, 1.5rem);
   font-weight: 600;
+}
+
+.link-drop .link-drop-note {
+  color: var(--sage);
+  font-size: var(--step-1);
+  font-weight: 400;
+}
+
+.backup-page.is-over {
+  outline: 2px dashed var(--brass);
+  outline-offset: 8px;
+  border-radius: var(--radius);
 }
 
 /* ---------- Context menu ---------- */
@@ -1205,11 +1286,6 @@ fieldset > .quiet-button {
 
   .actions .solid-button {
     padding-inline: 8px;
-  }
-
-  .empty {
-    padding: 16px;
-    margin-top: 32px;
   }
 
   .search-key,

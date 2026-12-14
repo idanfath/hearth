@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { BOOKMARK_DRAG, isExternalLinkDrag, readDroppedTitle, readDroppedUrl } from '../src/drop.ts';
+import { BOOKMARK_DRAG, externalDragKind, findBackupFile, isExternalLinkDrag, readDroppedTitle, readDroppedUrl } from '../src/drop.ts';
 
 const transfer = (data: Record<string, string>) => ({ getData: (type: string) => data[type] ?? '' });
 
@@ -18,4 +18,16 @@ test('ignores drags that started inside Hearth', () => {
   assert.equal(isExternalLinkDrag(['text/uri-list']), true);
   assert.equal(isExternalLinkDrag([BOOKMARK_DRAG, 'text/uri-list']), false);
   assert.equal(isExternalLinkDrag(['Files']), false);
+});
+
+test('tells file drags from link drags', () => {
+  assert.equal(externalDragKind(['Files']), 'file');
+  assert.equal(externalDragKind(['text/uri-list', 'text/html', 'Files']), 'link');
+  assert.equal(externalDragKind([BOOKMARK_DRAG, 'text/uri-list']), null);
+});
+
+test('finds the JSON file in a drop', () => {
+  const json = { name: 'Hearth.JSON', type: '' };
+  assert.equal(findBackupFile([{ name: 'cat.png', type: 'image/png' }, json]), json);
+  assert.equal(findBackupFile([{ name: 'cat.png', type: 'image/png' }]), undefined);
 });

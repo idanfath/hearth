@@ -9,9 +9,10 @@ import {
   type BookmarkDraft,
 } from './bookmarks.ts';
 import { describeDataError, parseHearthJson, serializeHearth, type Bookmark, type HearthData, type Settings } from './data.ts';
-import { isExternalLinkDrag, readDroppedTitle, readDroppedUrl } from './drop.ts';
+import { externalDragKind, findBackupFile, NOT_A_BACKUP, readDroppedTitle, readDroppedUrl, type DropKind } from './drop.ts';
 import { loadData, saveData, STORAGE_KEY, UNREADABLE_KEY } from './storage.ts';
 import { BookmarkDialog } from './components/BookmarkDialog.tsx';
+import { EmptyHearth } from './components/EmptyHearth.tsx';
 import { Logo } from './components/Logo.tsx';
 import { SearchBox } from './components/SearchBox.tsx';
 import { SectionDialog } from './components/SectionDialog.tsx';
@@ -60,7 +61,7 @@ export function App() {
   const [modal, setModal] = useState<Modal | null>(null);
   const [toast, setToast] = useState<Toast | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
-  const [linkOver, setLinkOver] = useState(false);
+  const [dropping, setDropping] = useState<DropKind | null>(null);
   const [menu, setMenu] = useState<{ x: number; y: number; items: MenuItem[] } | null>(null);
   const searchRef = useRef<HTMLInputElement>(null);
 
@@ -104,36 +105,61 @@ export function App() {
     return () => document.removeEventListener('keydown', onKey);
   }, [modal]);
 
+  const importFile = async (file: File): Promise<string | null> => {
+    try {
+      const imported = parseHearthJson(await file.text());
+      const count = imported.bookmarks.length;
+      commit(imported, `Imported ${count === 1 ? '1 bookmark' : `${count} bookmarks`}.`, true);
+      return null;
+    } catch (error) {
+      return describeDataError(error);
+    }
+  };
+
   // Dropping a link from another page opens the add dialog, prefilled.
   // The section comes from the tab or group under the pointer, else the open section.
-  const dropState = useRef({ depth: 0, section: activeSection, modal });
-  dropState.current.section = activeSection;
-  dropState.current.modal = modal;
+  // Dropping a JSON file imports it. The Settings dialog handles its own file drops.
+  const dropState = useRef({ depth: 0, section: activeSection, modal, importFile });
+  Object.assign(dropState.current, { section: activeSection, modal, importFile });
   useEffect(() => {
-    const isLink = (event: DragEvent) => isExternalLinkDrag([...(event.dataTransfer?.types ?? [])]);
+    const kindOf = (event: DragEvent) => externalDragKind([...(event.dataTransfer?.types ?? [])]);
     const inTextField = (event: DragEvent) => (event.target as Element | null)?.closest?.('input, textarea') != null;
     const reset = () => {
       dropState.current.depth = 0;
-      setLinkOver(false);
+      setDropping(null);
     };
     const onEnter = (event: DragEvent) => {
-      if (!isLink(event) || dropState.current.modal) return;
+      const kind = kindOf(event);
+      if (!kind || dropState.current.modal) return;
       dropState.current.depth += 1;
-      setLinkOver(true);
+      setDropping(kind);
     };
     const onLeave = (event: DragEvent) => {
-      if (!isLink(event) || dropState.current.modal) return;
+      if (!kindOf(event) || dropState.current.modal) return;
       dropState.current.depth -= 1;
       if (dropState.current.depth <= 0) reset();
     };
     const onOver = (event: DragEvent) => {
-      if (!isLink(event) || dropState.current.modal || inTextField(event)) return;
+      const kind = kindOf(event);
+      if (!kind || event.defaultPrevented) return;
+      // Always claim files: the browser would otherwise leave Hearth to open them.
+      if (kind === 'link' && (dropState.current.modal || inTextField(event))) return;
       event.preventDefault();
-      if (event.dataTransfer) event.dataTransfer.dropEffect = 'copy';
+      if (event.dataTransfer) event.dataTransfer.dropEffect = dropState.current.modal ? 'none' : 'copy';
     };
-    const onDrop = (event: DragEvent) => {
+    const onDrop = async (event: DragEvent) => {
       reset();
-      if (!event.dataTransfer || !isLink(event) || dropState.current.modal || inTextField(event)) return;
+      const kind = kindOf(event);
+      if (!event.dataTransfer || !kind || event.defaultPrevented) return;
+      const backup = findBackupFile(event.dataTransfer.files);
+      if (kind === 'file' || backup) {
+        event.preventDefault();
+        if (dropState.current.modal) return;
+        const problem = backup ? await dropState.current.importFile(backup) : NOT_A_BACKUP;
+        if (problem) setToast({ message: problem });
+        return;
+      }
+      if (dropState.current.modal || inTextField(event)) return;
       event.preventDefault();
       const url = readDroppedUrl(event.dataTransfer);
       if (!url) {
@@ -197,17 +223,6 @@ export function App() {
       { label: 'Edit', onSelect: () => setModal({ kind: 'bookmark', bookmark }) },
       { label: 'Delete', danger: true, onSelect: () => removeBookmark(bookmark) },
     ];
-  };
-
-  const importFile = async (file: File): Promise<string | null> => {
-    try {
-      const imported = parseHearthJson(await file.text());
-      const count = imported.bookmarks.length;
-      commit(imported, `Imported ${count === 1 ? '1 bookmark' : `${count} bookmarks`}.`, true);
-      return null;
-    } catch (error) {
-      return describeDataError(error);
-    }
   };
 
   return (
@@ -278,24 +293,18 @@ export function App() {
             onMenu={(at, target) => setMenu({ ...at, items: menuItems(target) })}
           />
         ) : (
-          <section class="empty">
-            <h2>Save your first site</h2>
-            <p>Drag a link here, add it by hand, or restore a Hearth backup. Your bookmarks stay in this browser.</p>
-            <div class="button-row">
-              <button type="button" class="solid-button" onClick={() => setModal({ kind: 'bookmark', bookmark: null })}>
-                Add bookmark
-              </button>
-              <button type="button" class="quiet-button" onClick={() => setModal({ kind: 'settings', backup: true })}>
-                Import a backup
-              </button>
-            </div>
-          </section>
+          <EmptyHearth
+            dropping={dropping}
+            onAdd={() => setModal({ kind: 'bookmark', bookmark: null })}
+            onImport={() => setModal({ kind: 'settings', backup: true })}
+          />
         )}
       </main>
 
-      {linkOver && (
+      {dropping && data.bookmarks.length > 0 && (
         <div class="link-drop" aria-hidden="true">
-          <p>Drop to add a bookmark</p>
+          <p>{dropping === 'link' ? 'Drop to add a bookmark' : 'Drop to import a backup'}</p>
+          {dropping === 'file' && <p class="link-drop-note">It replaces your bookmarks and settings. You can undo right after.</p>}
         </div>
       )}
 

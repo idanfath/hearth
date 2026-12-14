@@ -1,5 +1,6 @@
 import { useRef, useState } from 'preact/hooks';
 import { describeDataError, ENGINE_IDS, parseSettings, type EngineId, type Settings } from '../data.ts';
+import { externalDragKind, findBackupFile, NOT_A_BACKUP } from '../drop.ts';
 import { BUILT_IN_BANGS, ENGINES } from '../omnibar.ts';
 import { Dialog, closeDialog } from './Dialog.tsx';
 
@@ -26,6 +27,7 @@ export function SettingsDialog({ settings, bookmarkCount, startOnBackup, onSave,
   const [custom, setCustom] = useState<CustomRow[]>(() => settings.customBangs.map((bang) => ({ ...bang })));
   const [error, setError] = useState('');
   const [importError, setImportError] = useState('');
+  const [fileOver, setFileOver] = useState(false);
   const formRef = useRef<HTMLFormElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -33,6 +35,14 @@ export function SettingsDialog({ settings, bookmarkCount, startOnBackup, onSave,
     setCustom((rows) => rows.map((row, i) => (i === index ? { ...row, [field]: value } : row)));
     setError('');
   };
+
+  const importFrom = async (file: File | undefined) => {
+    const problem = file ? await onImport(file) : NOT_A_BACKUP;
+    if (problem) setImportError(problem);
+    else closeDialog(formRef.current);
+  };
+
+  const isFileDrag = (event: DragEvent) => externalDragKind([...(event.dataTransfer?.types ?? [])]) === 'file';
 
   const submit = (event: Event) => {
     event.preventDefault();
@@ -138,12 +148,30 @@ export function SettingsDialog({ settings, bookmarkCount, startOnBackup, onSave,
             <button type="submit" class="solid-button">Save settings</button>
           </footer>
         </div>
-        <div hidden={!backup}>
+        <div
+          hidden={!backup}
+          class={fileOver ? 'backup-page is-over' : 'backup-page'}
+          onDragOver={(e) => {
+            if (!isFileDrag(e)) return;
+            e.preventDefault();
+            e.dataTransfer!.dropEffect = 'copy';
+            setFileOver(true);
+          }}
+          onDragLeave={(e) => {
+            if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setFileOver(false);
+          }}
+          onDrop={(e) => {
+            setFileOver(false);
+            if (!isFileDrag(e)) return;
+            e.preventDefault();
+            importFrom(findBackupFile(e.dataTransfer!.files));
+          }}
+        >
           <fieldset class="choice-group">
             <legend>Import and export</legend>
             <p class="field-hint">
               Export your {bookmarkCount === 1 ? 'bookmark' : `${bookmarkCount} bookmarks`} and saved settings to a JSON file.
-              Importing replaces both. You can undo the import immediately.
+              To import, drop a backup here or choose a file. Importing replaces both. You can undo the import immediately.
             </p>
             <div class="button-row">
               <button type="button" class="quiet-button" onClick={onExport}>Export hearth.json</button>
@@ -153,13 +181,10 @@ export function SettingsDialog({ settings, bookmarkCount, startOnBackup, onSave,
                 type="file"
                 accept=".json,application/json"
                 hidden
-                onChange={async (e) => {
+                onChange={(e) => {
                   const file = e.currentTarget.files?.[0];
                   e.currentTarget.value = '';
-                  if (!file) return;
-                  const problem = await onImport(file);
-                  if (problem) setImportError(problem);
-                  else closeDialog(formRef.current);
+                  if (file) importFrom(file);
                 }}
               />
             </div>

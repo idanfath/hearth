@@ -32,6 +32,9 @@ for controls. Section counts use tabular figures.
   Slash focuses search, arrows move through results, Enter opens and
   Escape clears.
 
+- The empty page is a tiled hearth with a low fire. Dragging in a link or
+  backup flares the fire and changes the heading to say what a drop does.
+
 ## Performance
 
 Keep JavaScript and CSS below 30 kB combined gzip. Use inline SVG controls,

@@ -41,7 +41,8 @@ Hearth stores bookmarks and settings in your browser. It has no account or
 backend. Public hostnames are sent to Google's favicon service to fetch icons.
 For private hosts, Hearth requests the favicon directly from the host.
 
-Use **Settings** and select **Backup** to export a `hearth.json` backup or import one. Importing a
+Use **Settings** and select **Backup** to export a `hearth.json` backup or import one. You can
+also drop a backup file anywhere on the page. Importing a
 backup replaces your current data, with an option to undo. Hearth also
 accepts a plain JSON array of bookmarks.
 
