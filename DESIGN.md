@@ -32,6 +32,8 @@ for controls. Section counts use tabular figures.
   Slash focuses search, arrows move through results, Enter opens and
   Escape clears.
 
+- Dragging previews the result: neighbors slide aside and a dashed slot marks
+  where the tile lands. Leaving the lists or pressing Escape puts it back.
 - The empty page is a tiled hearth with a low fire. Dragging in a link or
   backup flares the fire and changes the heading to say what a drop does.
 

@@ -563,6 +563,7 @@ kbd {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(min(100%, 268px), 1fr));
   gap: 12px;
+  align-content: start;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -815,40 +816,37 @@ kbd {
   cursor: grab;
 }
 
+/* The empty slot a dragged tile or tab will land in. */
 .tile.is-lifted,
-.section-tab.is-lifted {
+.section-tab.is-lifted,
+.is-list .tile.is-lifted {
+  background: rgb(243 186 120 / 0.06);
+  outline: 2px dashed #86715a;
+  outline-offset: -2px;
+}
+
+.is-list .tile.is-lifted {
+  border-radius: var(--radius);
+}
+
+.tile.is-lifted > *,
+.section-tab.is-lifted > * {
   opacity: 0.35;
 }
 
-/* While dragging, hover tints would compete with the drop marker. */
-.wall.is-dragging .tile:hover {
-  background: var(--glaze);
+.tile.is-lifted .tile-edit {
+  visibility: hidden;
 }
 
-.tile.is-drop-before,
-.tile.is-drop-after {
-  z-index: 1;
-}
-
-.tile.is-drop-before {
-  box-shadow: inset 3px 0 0 var(--brass);
-}
-
-.tile.is-drop-after {
-  box-shadow: inset -3px 0 0 var(--brass);
-}
-
-.is-list .tile.is-drop-before,
-.section-tab.is-drop-before {
-  box-shadow: inset 0 2px 0 var(--brass);
-}
-
-.is-list .tile.is-drop-after,
-.section-tab.is-drop-after {
-  box-shadow: inset 0 -2px 0 var(--brass);
+/* Previewing in another section. Hidden, not removed: its drag is still running. */
+.tile.is-away {
+  position: absolute;
+  visibility: hidden;
+  pointer-events: none;
 }
 
 .section-tab.is-drop-into {
+  background: #302921;
   color: var(--brass);
 }
 

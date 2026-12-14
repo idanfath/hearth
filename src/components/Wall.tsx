@@ -1,18 +1,16 @@
-import { useMemo, useState } from 'preact/hooks';
+import { useCallback, useMemo, useRef, useState } from 'preact/hooks';
 import type { TargetedDragEvent } from 'preact';
 import {
   ALL_SECTIONS,
-  bookmarkSubtitle,
   groupBySection,
   moveBookmark,
   moveSection,
   moveToSection,
-  type DropPosition,
 } from '../bookmarks.ts';
 import type { Bookmark } from '../data.ts';
 import { BOOKMARK_DRAG, SECTION_DRAG } from '../drop.ts';
-import { getFaviconUrl, safeHostname } from '../url.ts';
-import { SiteIcon } from './SiteIcon.tsx';
+import { useFlip } from '../flip.ts';
+import { Tile } from './Tile.tsx';
 
 interface WallProps {
   bookmarks: readonly Bookmark[];
@@ -37,28 +35,40 @@ function menuPoint(event: MouseEvent): { x: number; y: number } {
 
 type Drag = { kind: 'bookmark'; bookmark: Bookmark } | { kind: 'section'; section: string };
 
-/** Where a drop would land: next to a tile or tab, or into a section tab. */
-type Hint = { key: string; position: DropPosition | 'into' };
-
-/** Before or after, by which half of the element the pointer is over. */
-function sideOf(event: DragEvent, vertical: boolean): DropPosition {
-  if (vertical) return sectionSide(event);
-  const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
-  return event.clientX < rect.left + rect.width / 2 ? 'before' : 'after';
+/** Where the dragged bookmark would land: an index among the section's other bookmarks. */
+interface Slot {
+  section: string;
+  index: number;
 }
 
-function sectionSide(event: DragEvent): DropPosition {
-  const rect = (event.currentTarget as HTMLElement).getBoundingClientRect();
-  return event.clientY < rect.top + rect.height / 2 ? 'before' : 'after';
+/** The drop can land below or right of this tile, past the end of its list. */
+function isPast(tile: Element | undefined, event: DragEvent): boolean {
+  if (!tile) return true;
+  const rect = tile.getBoundingClientRect();
+  return event.clientY > rect.bottom || (event.clientY > rect.top && event.clientX > rect.right);
 }
 
-function hintClass(hint: Hint | null, key: string): string {
-  return hint?.key === key ? ` is-drop-${hint.position}` : '';
+/** Pointer is over the lower half. */
+function isLowerHalf(element: Element, event: DragEvent): boolean {
+  const rect = element.getBoundingClientRect();
+  return event.clientY > rect.top + rect.height / 2;
 }
+
+/** Elements still sliding pass under the pointer; they are not drop targets yet. */
+const isSliding = (element: Element) => element.getAnimations().length > 0;
 
 export function Wall({ bookmarks, section, onSection, onEdit, onEditSection, onMove, onMenu }: WallProps) {
   const [drag, setDrag] = useState<Drag | null>(null);
-  const [hint, setHint] = useState<Hint | null>(null);
+  /** Live preview of a bookmark drag. */
+  const [slot, setSlot] = useState<Slot | null>(null);
+  /** Live preview of a section drag. */
+  const [order, setOrder] = useState<string[] | null>(null);
+  /** The section tab a bookmark would move into. */
+  const [into, setInto] = useState<string | null>(null);
+  const dragged = drag?.kind === 'bookmark' ? drag.bookmark : null;
+  const wallRef = useRef<HTMLElement>(null);
+  const beforeMove = useFlip(wallRef, drag !== null);
+  const liftFrame = useRef(0);
   const [list, setList] = useState(() => {
     try { return localStorage.getItem('hearth-view') === 'list'; }
     catch { return false; }
@@ -72,68 +82,170 @@ export function Wall({ bookmarks, section, onSection, onEdit, onEditSection, onM
   const grouped = useMemo(() => groupBySection(bookmarks), [bookmarks]);
   const groups = section === ALL_SECTIONS ? grouped : grouped.filter(([name]) => name === section);
 
-  const index: [string, readonly Bookmark[]][] = [[ALL_SECTIONS, bookmarks], ...grouped];
+  const menuRef = useRef(onMenu);
+  menuRef.current = onMenu;
 
-  const endDrag = () => {
-    setDrag(null);
-    setHint(null);
+  const sectionItems = new Map(grouped);
+  const index: [string, readonly Bookmark[]][] = [
+    [ALL_SECTIONS, bookmarks],
+    ...(order ?? [...sectionItems.keys()]).map((name): [string, readonly Bookmark[]] => [name, sectionItems.get(name) ?? []]),
+  ];
+
+  const othersIn = (name: string) => (sectionItems.get(name) ?? []).filter((bookmark) => bookmark !== dragged);
+
+  /** A section's tiles with the dragged one at its slot. It also stays in its old section: removing it would end the drag. */
+  const previewItems = (name: string, items: readonly Bookmark[]): readonly Bookmark[] => {
+    if (!dragged || slot?.section !== name) return items;
+    const others = othersIn(name);
+    return [...others.slice(0, slot.index), dragged, ...others.slice(slot.index)];
   };
 
-  const accept = (event: DragEvent, next: Hint) => {
+  const tileMenu = useCallback((event: MouseEvent, bookmark: Bookmark) => {
+    event.preventDefault();
+    menuRef.current(menuPoint(event), { kind: 'bookmark', bookmark });
+  }, []);
+
+  const endDrag = () => {
+    cancelAnimationFrame(liftFrame.current);
+    if (!drag) return;
+    beforeMove();
+    setDrag(null);
+    setSlot(null);
+    setOrder(null);
+    setInto(null);
+  };
+
+  const moveSlot = (next: Slot | null) => {
+    if (slot?.section === next?.section && slot?.index === next?.index) return;
+    beforeMove();
+    setSlot(next);
+  };
+
+  const onDragStart = (event: TargetedDragEvent<HTMLElement>) => {
+    const transfer = event.dataTransfer;
+    const source = (event.target as Element).closest?.<HTMLElement>('.tile, .section-tab');
+    if (!transfer || !source) return;
+    let next: Drag;
+    if (source.dataset.url) {
+      const bookmark = bookmarks.find((item) => item.url === source.dataset.url);
+      if (!bookmark) return;
+      transfer.effectAllowed = 'copyMove';
+      transfer.setData(BOOKMARK_DRAG, bookmark.url);
+      transfer.setData('text/uri-list', bookmark.url);
+      transfer.setData('text/plain', bookmark.url);
+      next = { kind: 'bookmark', bookmark };
+    } else {
+      const name = source.dataset.section;
+      if (!name) return;
+      transfer.effectAllowed = 'move';
+      transfer.setData(SECTION_DRAG, name);
+      next = { kind: 'section', section: name };
+    }
+    // Wait a frame so the browser's drag image shows the tile, not the empty slot.
+    liftFrame.current = requestAnimationFrame(() => setDrag(next));
+  };
+
+  const accept = (event: DragEvent) => {
     event.preventDefault();
     event.stopPropagation();
     if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
-    if (hint?.key !== next.key || hint.position !== next.position) setHint(next);
   };
 
-  const startBookmarkDrag = (event: TargetedDragEvent<HTMLElement>, bookmark: Bookmark) => {
-    const transfer = event.dataTransfer;
-    if (!transfer) return;
-    transfer.effectAllowed = 'copyMove';
-    transfer.setData(BOOKMARK_DRAG, bookmark.url);
-    transfer.setData('text/uri-list', bookmark.url);
-    transfer.setData('text/plain', bookmark.url);
-    setDrag({ kind: 'bookmark', bookmark });
+  const onTilesOver = (event: TargetedDragEvent<HTMLElement>) => {
+    if (!dragged) return;
+    accept(event);
+    const target = event.target as Element;
+    const group = target.closest<HTMLElement>('.group');
+    const name = group?.dataset.section;
+    if (!group || !name) return;
+    const others = othersIn(name);
+    const current = slot ?? { section: dragged.section, index: (sectionItems.get(dragged.section) ?? []).indexOf(dragged) };
+    const here = current.section === name;
+    const tile = target.closest<HTMLElement>('.tile');
+
+    if (tile) {
+      const at = others.findIndex((bookmark) => bookmark.url === tile.dataset.url);
+      if (at < 0 || isSliding(tile)) return;
+      // Grid tiles are all one size, so taking the tile's place puts the slot under
+      // the pointer. Rows vary in height and swap at the midpoint instead.
+      const after = list ? isLowerHalf(tile, event) : here && at >= current.index;
+      moveSlot({ section: name, index: at + (after ? 1 : 0) });
+    } else if (target.closest('.group-header')) {
+      if (!here) moveSlot({ section: name, index: 0 });
+    } else if (isPast([...group.querySelectorAll('.tile:not(.is-away)')].at(-1), event)) {
+      moveSlot({ section: name, index: others.length });
+    }
   };
 
-  const tabProps = (name: string) => {
-    if (name === ALL_SECTIONS) return {};
-    return {
-      draggable: true,
-      onContextMenu: (event: MouseEvent) => {
-        event.preventDefault();
-        onMenu(menuPoint(event), { kind: 'section', section: name });
-      },
-      onDragStart: (event: TargetedDragEvent<HTMLButtonElement>) => {
-        if (!event.dataTransfer) return;
-        event.dataTransfer.effectAllowed = 'move';
-        event.dataTransfer.setData(SECTION_DRAG, name);
-        setDrag({ kind: 'section', section: name });
-      },
-      onDragEnd: endDrag,
-      onDragOver: (event: TargetedDragEvent<HTMLButtonElement>) => {
-        if (drag?.kind === 'section' && drag.section !== name) accept(event, { key: `tab:${name}`, position: sectionSide(event) });
-        if (drag?.kind === 'bookmark' && drag.bookmark.section !== name) accept(event, { key: `tab:${name}`, position: 'into' });
-      },
-      onDragLeave: () => setHint(null),
-      onDrop: (event: TargetedDragEvent<HTMLButtonElement>) => {
-        if (!drag) return;
-        event.preventDefault();
-        event.stopPropagation();
-        if (drag.kind === 'section') {
-          const moved = moveSection(bookmarks, drag.section, name, sectionSide(event));
-          if (moved) onMove(moved);
-        } else {
-          const moved = moveToSection(bookmarks, drag.bookmark, name);
-          if (moved) onMove(moved, `Moved “${drag.bookmark.title}” to ${name}.`);
-        }
-        endDrag();
-      },
-    };
+  const onTilesDrop = (event: TargetedDragEvent<HTMLElement>) => {
+    if (!dragged) return;
+    accept(event);
+    if (slot) {
+      const others = othersIn(slot.section);
+      const next = others[slot.index];
+      const last = others.at(-1);
+      const moved = next ? moveBookmark(bookmarks, dragged, next, 'before') : last && moveBookmark(bookmarks, dragged, last, 'after');
+      if (moved) onMove(moved);
+    }
+    endDrag();
+  };
+
+  const onTabsOver = (event: TargetedDragEvent<HTMLElement>) => {
+    if (!drag) return;
+    const tab = (event.target as Element).closest<HTMLElement>('.section-tab');
+    const name = tab?.dataset.section;
+    if (drag.kind === 'bookmark') {
+      const target = name && name !== drag.bookmark.section ? name : null;
+      if (target) accept(event);
+      setInto(target);
+      moveSlot(null);
+      return;
+    }
+    accept(event);
+    if (!tab || !name || name === drag.section || isSliding(tab)) return;
+    const current = order ?? [...sectionItems.keys()];
+    const next = current.filter((item) => item !== drag.section);
+    next.splice(next.indexOf(name) + (isLowerHalf(tab, event) ? 1 : 0), 0, drag.section);
+    if (next.every((item, i) => item === current[i])) return;
+    beforeMove();
+    setOrder(next);
+  };
+
+  const onTabsDrop = (event: TargetedDragEvent<HTMLElement>) => {
+    if (!drag) return;
+    accept(event);
+    if (drag.kind === 'bookmark') {
+      const moved = into && moveToSection(bookmarks, drag.bookmark, into);
+      if (moved) onMove(moved, `Moved “${drag.bookmark.title}” to ${into}.`);
+    } else if (order) {
+      const at = order.indexOf(drag.section);
+      const moved = at > 0
+        ? moveSection(bookmarks, drag.section, order[at - 1], 'after')
+        : moveSection(bookmarks, drag.section, order[1], 'before');
+      if (moved) onMove(moved);
+    }
+    endDrag();
+  };
+
+  /** Outside the lists a drop does nothing, so the preview goes back. */
+  const onLeave = (event: TargetedDragEvent<HTMLElement>) => {
+    if (!drag || event.currentTarget.contains(event.relatedTarget as Node | null)) return;
+    setInto(null);
+    moveSlot(null);
+    if (order) {
+      beforeMove();
+      setOrder(null);
+    }
   };
 
   return (
-    <section class={`wall${list ? ' is-list' : ''}${drag ? ' is-dragging' : ''}`} aria-label="Bookmarks">
+    <section
+      ref={wallRef}
+      class={`wall${list ? ' is-list' : ''}${drag ? ' is-dragging' : ''}`}
+      aria-label="Bookmarks"
+      onDragStart={onDragStart}
+      onDragEnd={endDrag}
+    >
       <div class="wall-bar">
         <button type="button" class="section-toggle" aria-expanded={expanded} aria-controls="sections" onClick={() => setExpanded(!expanded)}>
           <span>{section === ALL_SECTIONS ? 'All bookmarks' : section}</span>
@@ -141,12 +253,12 @@ export function Wall({ bookmarks, section, onSection, onEdit, onEditSection, onM
             <path d="M3 6l5 5 5-5" fill="none" stroke="currentColor" stroke-width="1.5" />
           </svg>
         </button>
-        <nav id="sections" class="sections" aria-label="Sections">
+        <nav id="sections" class="sections" aria-label="Sections" onDragOver={onTabsOver} onDragLeave={onLeave} onDrop={onTabsDrop}>
           {index.map(([name, items]) => (
             <button
               key={name}
               type="button"
-              class={`section-tab${hintClass(hint, `tab:${name}`)}${drag?.kind === 'section' && drag.section === name ? ' is-lifted' : ''}`}
+              class={`section-tab${into === name ? ' is-drop-into' : ''}${drag?.kind === 'section' && drag.section === name ? ' is-lifted' : ''}`}
               aria-current={name === section ? 'true' : undefined}
               data-section={name === ALL_SECTIONS ? undefined : name}
               onClick={() => {
@@ -154,7 +266,12 @@ export function Wall({ bookmarks, section, onSection, onEdit, onEditSection, onM
                 setExpanded(false);
                 window.scrollTo(0, 0);
               }}
-              {...tabProps(name)}
+              draggable={name !== ALL_SECTIONS}
+              onContextMenu={(event) => {
+                if (name === ALL_SECTIONS) return;
+                event.preventDefault();
+                onMenu(menuPoint(event), { kind: 'section', section: name });
+              }}
             >
               <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" aria-hidden="true">
                 <path d={name === ALL_SECTIONS ? 'M4 2h8v12l-4-3-4 3z' : 'M1.5 4a1 1 0 0 1 1-1H6l2 2h5.5a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1h-11a1 1 0 0 1-1-1z'} />
@@ -166,7 +283,7 @@ export function Wall({ bookmarks, section, onSection, onEdit, onEditSection, onM
         </nav>
       </div>
 
-      <div class="groups">
+      <div class="groups" onDragOver={onTilesOver} onDragLeave={onLeave} onDrop={onTilesDrop}>
         <div class="library-header">
           <h1>{section === ALL_SECTIONS ? 'All bookmarks' : section}</h1>
           {section !== ALL_SECTIONS && (
@@ -195,60 +312,15 @@ export function Wall({ bookmarks, section, onSection, onEdit, onEditSection, onM
               </h2>
             )}
             <ul class="tiles">
-              {items.map((bookmark) => (
-                <li
-                  class={`tile${hintClass(hint, bookmark.url)}${drag?.kind === 'bookmark' && drag.bookmark === bookmark ? ' is-lifted' : ''}`}
+              {previewItems(name, items).map((bookmark) => (
+                <Tile
                   key={bookmark.url}
-                  draggable
-                  onDragStart={(event) => startBookmarkDrag(event, bookmark)}
-                  onDragEnd={endDrag}
-                  onDragOver={(event) => {
-                    if (drag?.kind === 'bookmark' && drag.bookmark !== bookmark) accept(event, { key: bookmark.url, position: sideOf(event, list) });
-                  }}
-                  onDragLeave={() => setHint(null)}
-                  onContextMenu={(event) => {
-                    event.preventDefault();
-                    onMenu(menuPoint(event), { kind: 'bookmark', bookmark });
-                  }}
-                  onDrop={(event) => {
-                    if (drag?.kind !== 'bookmark') return;
-                    event.preventDefault();
-                    event.stopPropagation();
-                    const moved = moveBookmark(bookmarks, drag.bookmark, bookmark, sideOf(event, list));
-                    if (moved) onMove(moved);
-                    endDrag();
-                  }}
-                >
-                  <a class="tile-link" href={bookmark.url} title={bookmark.title + ' — ' + (bookmark.note || bookmark.url)} draggable={false}>
-                    <SiteIcon src={getFaviconUrl(bookmark.url) || undefined} label={bookmark.title} />
-                    <span class="tile-text">
-                      <span class="tile-title">{bookmark.title}</span>
-                      <span class="tile-subtitle">{list ? safeHostname(bookmark.url).replace(/^www\./, '') : bookmarkSubtitle(bookmark)}</span>
-                    </span>
-                    {list && (bookmark.note || bookmark.tags?.length) && (
-                      <span class="tile-details">
-                        {bookmark.note}
-                        {bookmark.tags?.length && <span class="tile-tags">{bookmark.tags.join(' · ')}</span>}
-                      </span>
-                    )}
-                  </a>
-                  {bookmark.bangs && (
-                    <span class="tile-bangs">
-                      <span class="bang">!{bookmark.bangs[0].trigger}</span>
-                      {bookmark.bangs.length > 1 && <span class="bang is-more">+{bookmark.bangs.length - 1}</span>}
-                    </span>
-                  )}
-                  <button
-                    type="button"
-                    class="tile-edit"
-                    aria-label={`Edit ${bookmark.title}`}
-                    onClick={() => onEdit(bookmark)}
-                  >
-                    <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true">
-                      <path d="M10.5 2.5l3 3L6 13H3v-3l7.5-7.5z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round" />
-                    </svg>
-                  </button>
-                </li>
+                  bookmark={bookmark}
+                  list={list}
+                  drag={bookmark !== dragged ? undefined : slot && slot.section !== name ? 'away' : 'lifted'}
+                  onEdit={onEdit}
+                  onMenu={tileMenu}
+                />
               ))}
             </ul>
           </div>
